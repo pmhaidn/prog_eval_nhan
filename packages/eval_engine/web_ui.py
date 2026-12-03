@@ -10,6 +10,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="app-id" content="prog_eval_agent">
   <title>Hệ thống Đánh giá Năng lực Lập trình với AI Tác tử | NCS Nguyễn Trọng Nhân</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,7 +38,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     body { font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
     .font-mono, code, pre { font-family: 'JetBrains Mono', 'Consolas', monospace; }
     .CodeMirror { height: 380px; font-size: 13.5px; font-family: 'JetBrains Mono', 'Consolas', monospace; border: 1.5px solid var(--line); border-radius: 10px; background: #FAFBFC; }
+    @media (max-width: 640px) { .CodeMirror { height: 280px; font-size: 12.5px; } }
     .CodeMirror-gutters { background: #F1F3F7; border-right: 1px solid var(--line); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.05); }
     .btn-primary { background: var(--primary); color: #fff; border: 1.5px solid var(--primary); border-radius: 10px; font-weight: 600; transition: background .15s, transform .1s; cursor: pointer; }
     .btn-primary:hover { background: var(--primary-600); }
@@ -54,17 +58,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <body class="min-h-screen flex flex-col">
 
   <!-- Top Navbar -->
-  <header class="bg-white border-b border-[#E4E7EC] px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
-    <div class="flex items-center gap-3.5">
-      <div class="w-10 h-10 rounded-xl bg-[#1F2537] text-white flex items-center justify-center font-bold text-base shadow-sm">
+  <header class="bg-white border-b border-[#E4E7EC] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 sticky top-0 z-40">
+    <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1F2537] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm flex-shrink-0">
         <i class="fa-solid fa-code"></i>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-[15px] font-bold text-[#171B26] tracking-tight">Đánh giá Năng lực Lập trình với AI Tác tử</h1>
-          <span class="px-2 py-0.5 text-[11px] bg-[#FBF4EE] text-[#B4703E] border border-[#EBD5C3] rounded-full font-semibold">prog_eval_agent</span>
-        </div>
-        <p class="text-xs text-[#5D6575]">ĐH Sư phạm – ĐH Đà Nẵng • Khung Rubric PROG-COMP-AI-SPTH-2026</p>
+      <div class="min-w-0">
+        <h1 class="text-[14px] sm:text-[15px] font-bold text-[#171B26] tracking-tight truncate">Đánh giá Năng lực Lập trình với AI Tác tử</h1>
+        <p class="hidden sm:block text-xs text-[#5D6575]">ĐH Sư phạm – ĐH Đà Nẵng • Khung Rubric PROG-COMP-AI-SPTH-2026</p>
       </div>
     </div>
 
@@ -89,34 +90,34 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <!-- Right Controls -->
-    <div class="flex items-center gap-2.5">
-      <button id="aiAssistantBtn" onclick="openAiAssistantModal()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FBF4EE] text-[#93562C] border border-[#EBD5C3] hover:bg-[#F5E6D8] transition flex items-center gap-1.5">
-        <i class="fa-solid fa-robot"></i> Hỏi AI Socratic
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="aiAssistantBtn" onclick="openAiAssistantModal()" class="hidden px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FBF4EE] text-[#93562C] border border-[#EBD5C3] hover:bg-[#F5E6D8] transition flex items-center gap-1.5">
+        <i class="fa-solid fa-robot"></i> <span class="hidden sm:inline">Hỏi </span>AI Socratic
       </button>
-      <div class="bg-[#F5F6F8] rounded-lg px-3 py-1.5 flex items-center gap-2 border border-[#E4E7EC] text-xs">
+      <div class="bg-[#F5F6F8] rounded-lg px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 border border-[#E4E7EC] text-xs max-w-[180px] sm:max-w-none truncate">
         <i class="fa-solid fa-user-graduate text-[#1F2537]"></i>
-        <span><strong id="studentName"></strong> <span class="text-[#5D6575]">(<span id="studentId"></span>)</span></span>
+        <span class="truncate"><strong id="studentName"></strong> <span class="hidden sm:inline text-[#5D6575]">(<span id="studentId"></span>)</span></span>
       </div>
-      <a id="teacherLink" href="/teacher" class="hidden btn-soft px-3 py-1.5 text-xs flex items-center gap-1.5">
-        <i class="fa-solid fa-chalkboard-user text-[#B4703E]"></i> Cổng Giảng viên
+      <a id="teacherLink" href="/teacher" class="hidden btn-soft px-2.5 sm:px-3 py-1.5 text-xs flex items-center gap-1.5">
+        <i class="fa-solid fa-chalkboard-user text-[#B4703E]"></i> <span class="hidden sm:inline">Cổng Giảng viên</span>
       </a>
-      <button onclick="logout()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#D0372D] bg-[#FDEDEC] border border-[#F8CECB] hover:bg-[#FADBD8] transition flex items-center gap-1.5">
-        <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+      <button onclick="logout()" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-[#D0372D] bg-[#FDEDEC] border border-[#F8CECB] hover:bg-[#FADBD8] transition flex items-center gap-1.5">
+        <i class="fa-solid fa-right-from-bracket"></i> <span class="hidden sm:inline">Đăng xuất</span>
       </button>
     </div>
   </header>
 
   <!-- APP SHELL: LEFT SIDEBAR + MAIN WORKSPACE (adapt-learning style) -->
   <div class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
-    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-3.5 flex lg:flex-col gap-1 overflow-x-auto flex-shrink-0">
+    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar flex-shrink-0">
       <div class="hidden lg:block px-3 py-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Học tập</div>
-      <button type="button" onclick="switchStudentMenu('home')" data-menu="home" class="nav-item active"><i class="fa-solid fa-house w-4"></i> Tổng quan</button>
-      <button type="button" onclick="switchStudentMenu('ide')" data-menu="ide" class="nav-item"><i class="fa-solid fa-code w-4"></i> Thực hành Web IDE</button>
+      <button type="button" onclick="switchStudentMenu('home')" data-menu="home" class="nav-item active whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-house w-4"></i> Tổng quan</button>
+      <button type="button" onclick="switchStudentMenu('ide')" data-menu="ide" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-code w-4"></i> Thực hành Web IDE</button>
       <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Năng lực &amp; Luyện tập</div>
-      <button type="button" onclick="switchStudentMenu('skills')" data-menu="skills" class="nav-item"><i class="fa-solid fa-layer-group w-4"></i> Kỹ năng &amp; Hành vi</button>
+      <button type="button" onclick="switchStudentMenu('skills')" data-menu="skills" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-layer-group w-4"></i> Kỹ năng &amp; Hành vi</button>
       <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Nghiên cứu &amp; Hồ sơ</div>
-      <button type="button" onclick="switchStudentMenu('survey')" data-menu="survey" class="nav-item"><i class="fa-solid fa-clipboard-list w-4"></i> Phiếu Tự đánh giá</button>
-      <button type="button" onclick="switchStudentMenu('profile')" data-menu="profile" class="nav-item"><i class="fa-solid fa-id-card w-4"></i> Hồ sơ Người học (6D)</button>
+      <button type="button" onclick="switchStudentMenu('survey')" data-menu="survey" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-clipboard-list w-4"></i> Phiếu Tự đánh giá</button>
+      <button type="button" onclick="switchStudentMenu('profile')" data-menu="profile" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-id-card w-4"></i> Hồ sơ 6D</button>
     </aside>
 
     <div class="flex-1 min-w-0">
@@ -228,15 +229,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <textarea id="codeEditor"></textarea>
 
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#EFF1F4]">
-          <div class="flex items-center gap-2">
-            <button onclick="runSandbox()" class="btn-soft px-3.5 py-2 text-xs flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button onclick="runSandbox()" class="btn-soft px-3.5 py-2 text-xs flex-1 sm:flex-initial justify-center flex items-center gap-1.5">
               <i class="fa-solid fa-play text-[#1F2537]"></i> Chạy Thử Sandbox
             </button>
-            <button onclick="runSandboxOnlyEdges()" class="btn-soft px-3.5 py-2 text-xs flex items-center gap-1.5 text-[#9A5A06]">
+            <button onclick="runSandboxOnlyEdges()" class="btn-soft px-3.5 py-2 text-xs flex-1 sm:flex-initial justify-center flex items-center gap-1.5 text-[#9A5A06]">
               <i class="fa-solid fa-bolt"></i> Chạy Riêng Test Biên
             </button>
           </div>
-          <button onclick="submitSolution()" class="px-5 py-2 rounded-[10px] text-xs font-bold bg-[#1E7B52] hover:bg-[#176140] text-white transition flex items-center gap-2 shadow-sm">
+          <button onclick="submitSolution()" class="w-full sm:w-auto justify-center px-5 py-2 rounded-[10px] text-xs font-bold bg-[#1E7B52] hover:bg-[#176140] text-white transition flex items-center gap-2 shadow-sm">
             <i class="fa-solid fa-cloud-arrow-up"></i> Nộp Bài Đánh Giá Toàn Diện
           </button>
         </div>
@@ -1149,13 +1150,13 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
 
   <!-- App Shell: Left Sidebar + Main Content -->
   <div class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
-    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto">
+    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto flex-shrink-0">
       <div class="hidden lg:block px-3 py-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Giám sát &amp; Thẩm định</div>
-      <button onclick="switchTeacherView('hitl')" data-view="hitl" class="nav-item active"><i class="fa-solid fa-user-check w-4"></i> Hàng chờ HITL &amp; Log</button>
-      <button onclick="switchTeacherView('care')" data-view="care" class="nav-item"><i class="fa-solid fa-heart-pulse w-4"></i> Sổ Quan tâm (Care)</button>
+      <button onclick="switchTeacherView('hitl')" data-view="hitl" class="nav-item active whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-user-check w-4"></i> Hàng chờ HITL &amp; Log</button>
+      <button onclick="switchTeacherView('care')" data-view="care" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-heart-pulse w-4"></i> Sổ Quan tâm (Care)</button>
       <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Nghiên cứu &amp; Lớp học</div>
-      <button onclick="switchTeacherView('class')" data-view="class" class="nav-item"><i class="fa-solid fa-users-rectangle w-4"></i> Báo cáo Lớp TN/ĐC</button>
-      <button onclick="switchTeacherView('admin')" data-view="admin" class="nav-item"><i class="fa-solid fa-sliders w-4"></i> Tài khoản, Kappa &amp; Xuất</button>
+      <button onclick="switchTeacherView('class')" data-view="class" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-users-rectangle w-4"></i> Báo cáo Lớp TN/ĐC</button>
+      <button onclick="switchTeacherView('admin')" data-view="admin" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-sliders w-4"></i> Tài khoản, Kappa &amp; Xuất</button>
     </aside>
 
     <main class="flex-1 p-5 space-y-5 overflow-x-hidden">
@@ -1317,7 +1318,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
           <label>Vai trò: <select id="rRole" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1"><option value="primary">Người chấm chính</option><option value="secondary">Người chấm độc lập</option></select></label>
           <label>Quyết định: <select id="rDecision" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1"><option value="accept">Chấp nhận điểm AI</option><option value="adjust">Điều chỉnh điểm</option><option value="reject">Bác bỏ đánh giá AI</option></select></label>
         </div>
-        <div id="rScores" class="grid grid-cols-6 gap-2 mb-2"></div>
+        <div id="rScores" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 mb-2"></div>
         <textarea id="rReason" rows="3" placeholder="Nhận xét / lý do (bắt buộc khi điều chỉnh hoặc bác bỏ)" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"></textarea>
         <div class="flex justify-between items-center mt-2">
           <span id="rMsg" class="text-[#1E7B52] font-semibold"></span>

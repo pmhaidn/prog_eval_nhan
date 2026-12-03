@@ -32,16 +32,22 @@ _PY_STATEMENT = re.compile(
     r"[A-Za-z_][\w\.]*(\[[^\]]*\])?(\s*,\s*[A-Za-z_]\w*)*\s*(=|\+=|-=|\*=|/=|//=)\s*\S|"
     r"[A-Za-z_][\w\.]*\.(append|extend|insert|pop|add|update|sort)\s*\()")
 
+_COMPILED_STATEMENT = re.compile(
+    r"^\s*(#include\s*<|using\s+namespace\b|public\s+(class|int|int\[\]|void|boolean)\b|"
+    r"vector\s*<|int\s+\w+\s*[=;(]|for\s*\(|while\s*\(|if\s*\(|return\s+[^;]+;)")
+
 
 def looks_like_python_line(line: str) -> bool:
     s = line.strip()
-    if not s or s.startswith("#"):
+    if not s or s.startswith("#") or s.startswith("//"):
         return False
-    return bool(_PY_STATEMENT.match(line))
+    return bool(_PY_STATEMENT.match(line) or _COMPILED_STATEMENT.match(line))
 
 
 def make_no_code_output_filter(function_name: str, max_code_like_lines: int = 3) -> Callable[[str], Optional[str]]:
-    fn_pat = re.compile(r"\bdef\s+" + re.escape(function_name or "__none__") + r"\s*\(") if function_name else None
+    fn_pat = re.compile(
+        r"\b(def|int|int\[\]|vector<int>)\s+" + re.escape(function_name or "__none__") + r"\s*\("
+    ) if function_name else None
 
     def _filter(text: str) -> Optional[str]:
         t = text or ""
