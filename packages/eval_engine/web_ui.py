@@ -18,8 +18,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/eclipse.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
     :root {
       --primary: #1F2537; --primary-600: #181D2C; --primary-50: #F1F3F7;
@@ -174,8 +177,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             </div>
             <h2 id="taskTitle" class="text-lg font-bold text-[#171B26] mb-3">Tìm kiếm trong mảng xoay vòng</h2>
 
-            <div class="text-[#353B48] text-sm space-y-3 leading-relaxed border-t border-[#EFF1F4] pt-3">
-              <div id="taskDesc" class="whitespace-pre-line">Đang tải...</div>
+            <div class="text-[#353B48] text-[13.5px] space-y-3 leading-relaxed border-t border-[#EFF1F4] pt-3">
+              <div id="taskDesc" class="space-y-2">Đang tải...</div>
               <div class="bg-[#F5F6F8] rounded-xl p-3.5 border border-[#E4E7EC] text-xs space-y-2">
                 <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-to-bracket text-[#1F2537] mr-1"></i> Đầu vào:</p><p id="taskInputFmt" class="font-mono text-[#171B26]"></p></div>
                 <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-from-bracket text-[#1E7B52] mr-1"></i> Đầu ra:</p><p id="taskOutputFmt" class="font-mono text-[#171B26]"></p></div>
@@ -764,6 +767,48 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     function showAffectToast(msg) { if (!adaptationEnabled) return; document.getElementById('affectToastMsg').textContent = msg; document.getElementById('affectAlertToast').classList.remove('hidden'); }
     function dismissAffectToast() { document.getElementById('affectAlertToast').classList.add('hidden'); }
 
+    function formatInlineRich(raw) {
+      let s = esc(raw || '');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-[#171B26]">$1</strong>');
+      s = s.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#F1F3F7] text-[#1F2537] font-mono text-[12px] font-medium">$1</code>');
+      s = s.replace(/\bO\(([^)]+)\)/g, '\\(O($1)\\)');
+      return s;
+    }
+    function formatRichText(raw) {
+      const lines = String(raw || '').split('\n');
+      let html = '', inList = false;
+      for (const line of lines) {
+        const t = line.trim();
+        if (t.startsWith('- ')) {
+          if (!inList) { html += '<ul class="list-disc list-inside space-y-1 pl-1 text-[#353B48]">'; inList = true; }
+          html += '<li>' + formatInlineRich(t.slice(2)) + '</li>';
+        } else {
+          if (inList) { html += '</ul>'; inList = false; }
+          if (t) html += '<p>' + formatInlineRich(t) + '</p>';
+        }
+      }
+      if (inList) html += '</ul>';
+      return html;
+    }
+    function formatConstraints(raw) {
+      return esc(raw || '').split(';').map(part => {
+        let p = part.trim();
+        if (!p) return '';
+        if (/[<>^]|<=|>=/.test(p) && !/[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(p)) {
+          p = '\\(' + p.replace(/&lt;=/g, '\\le ').replace(/&gt;=/g, '\\ge ').replace(/&lt;/g, '<').replace(/&gt;/g, '>') + '\\)';
+        }
+        return '<span class="inline-block mr-3">' + p + '</span>';
+      }).join('');
+    }
+    function renderMathSafe(el) {
+      if (el && typeof renderMathInElement === 'function') {
+        renderMathInElement(el, {
+          delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\(', right: '\\)', display: false}, {left: '$', right: '$', display: false}],
+          throwOnError: false
+        });
+      }
+    }
+
     async function fetchTasks() {
       try {
         const tasks = await (await api('/api/tasks')).json();
@@ -782,12 +827,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         document.getElementById('taskTitle').textContent = task.title;
         document.getElementById('taskCategory').textContent = task.category;
         document.getElementById('taskDifficulty').textContent = task.difficulty;
-        document.getElementById('taskDesc').textContent = task.description;
-        document.getElementById('taskInputFmt').textContent = task.input_format;
-        document.getElementById('taskOutputFmt').textContent = task.output_format;
-        document.getElementById('taskConstraints').textContent = task.constraints;
+        document.getElementById('taskDesc').innerHTML = formatRichText(task.description);
+        document.getElementById('taskInputFmt').innerHTML = formatInlineRich(task.input_format);
+        document.getElementById('taskOutputFmt').innerHTML = formatInlineRich(task.output_format);
+        document.getElementById('taskConstraints').innerHTML = formatConstraints(task.constraints);
         const hintsUl = document.getElementById('edgeHintsList'); hintsUl.innerHTML = '';
-        (task.edge_case_hints || []).forEach(h => { const li = document.createElement('li'); li.textContent = h; hintsUl.appendChild(li); });
+        (task.edge_case_hints || []).forEach(h => { const li = document.createElement('li'); li.innerHTML = formatInlineRich(h).replaceAll('-&gt;', '→'); hintsUl.appendChild(li); });
+        renderMathSafe(document.getElementById('ideWorkspaceView'));
         editor.setValue(task.boilerplate_code);
         currentTask = task;
         EventBuffer.push('task_open', task.id, {public_tests: task.public_tests_count, hidden_tests: task.hidden_tests_count});
