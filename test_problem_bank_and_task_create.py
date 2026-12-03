@@ -22,8 +22,11 @@ class TestProblemBankAndTaskCreate(unittest.TestCase):
             "TASK_DP_MAX_SUBARRAY",
             "TASK_DP_HOUSE_ROBBER",
             "TASK_ARRAY_SUBARRAY_SUM_K",
+            "TASK_CP_ARRAY_SUM_STDIO",
         ):
             self.assertIn(tid, ids)
+            from packages.eval_engine.code_tracing_engine import CodeTracingEngine
+            self.assertTrue(CodeTracingEngine.PREDEFINED_CHALLENGES.get(tid), f"Missing tracing challenge for {tid}")
 
         d_climb = self.c.get("/api/tasks/TASK_DP_CLIMB_STAIRS", headers=h).json()
         self.assertIn("int climb_stairs(int n)", d_climb["boilerplates"]["cpp"])

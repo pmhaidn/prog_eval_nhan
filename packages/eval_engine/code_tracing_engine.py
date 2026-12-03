@@ -78,6 +78,79 @@ PREDEFINED_CHALLENGES: Dict[str, List[Dict[str, Any]]] = {
             ],
         },
     ],
+    "TASK_DP_CLIMB_STAIRS": [
+        {
+            "title": "Truy vết Quy hoạch động – Leo cầu thang",
+            "problem_context": "Cho n = 5, sử dụng công thức f(i) = f(i-1) + f(i-2) với f(1) = 1, f(2) = 2.",
+            "description": "Hãy truy vết giá trị các bước quy hoạch động.",
+            "questions": [
+                {"id": "q1_f3", "prompt": "Giá trị f(3) bằng bao nhiêu?", "accepted": ["3"],
+                 "explanation": "f(3) = f(2) + f(1) = 2 + 1 = 3."},
+                {"id": "q2_f4", "prompt": "Giá trị f(4) bằng bao nhiêu?", "accepted": ["5"],
+                 "explanation": "f(4) = f(3) + f(2) = 3 + 2 = 5."},
+                {"id": "q3_f5", "prompt": "Kết quả climb_stairs(5) trả về bao nhiêu?", "accepted": ["8"],
+                 "explanation": "f(5) = f(4) + f(3) = 5 + 3 = 8."},
+            ],
+        },
+    ],
+    "TASK_DP_MAX_SUBARRAY": [
+        {
+            "title": "Truy vết thuật toán Kadane",
+            "problem_context": "Cho nums = [-2, 1, -3, 4, -1, 2], khởi tạo cur = best = -2.",
+            "description": "Theo dõi biến cur = max(x, cur + x) và best qua từng phần tử.",
+            "questions": [
+                {"id": "q1_idx1", "prompt": "Tại phần tử x = 1 (chỉ số 1), cur cập nhật thành bao nhiêu?", "accepted": ["1"],
+                 "explanation": "max(1, -2 + 1) = 1."},
+                {"id": "q2_idx3", "prompt": "Tại phần tử x = 4 (chỉ số 3, sau khi qua -3), cur bằng bao nhiêu?", "accepted": ["4"],
+                 "explanation": "Trước đó cur = -2, max(4, -2 + 4) = 4."},
+                {"id": "q3_best", "prompt": "Kết quả best sau khi duyệt hết mảng [-2, 1, -3, 4, -1, 2] là bao nhiêu?", "accepted": ["5"],
+                 "explanation": "Đoạn 4, -1, 2 cho tổng 5."},
+            ],
+        },
+    ],
+    "TASK_DP_HOUSE_ROBBER": [
+        {
+            "title": "Truy vết Quy hoạch động – Chọn dãy không kề",
+            "problem_context": "Cho nums = [2, 7, 9, 3], prev2 = 0, prev1 = 0; mỗi bước: prev2, prev1 = prev1, max(prev1, prev2 + x).",
+            "description": "Truy vết giá trị tối ưu tại từng bước.",
+            "questions": [
+                {"id": "q1_step2", "prompt": "Sau 2 phần tử đầu [2, 7], giá trị prev1 bằng bao nhiêu?", "accepted": ["7"],
+                 "explanation": "max(2, 0+7) = 7."},
+                {"id": "q2_step3", "prompt": "Tại x = 9 (chỉ số 2), prev1 cập nhật thành bao nhiêu?", "accepted": ["11"],
+                 "explanation": "max(7, 2 + 9) = 11."},
+                {"id": "q3_final", "prompt": "Kết quả house_robber([2, 7, 9, 3]) bằng bao nhiêu?", "accepted": ["11"],
+                 "explanation": "max(11, 7 + 3) = 11."},
+            ],
+        },
+    ],
+    "TASK_ARRAY_SUBARRAY_SUM_K": [
+        {
+            "title": "Truy vết Prefix Sum + Hash Map",
+            "problem_context": "Cho nums = [1, 2, 3], k = 3, cnt = {0: 1}, cur = 0, ans = 0.",
+            "description": "Truy vết tổng tiền tố cur và số đoạn con tìm được.",
+            "questions": [
+                {"id": "q1_cur2", "prompt": "Sau phần tử x = 2 (chỉ số 1), giá trị cur bằng bao nhiêu?", "accepted": ["3"],
+                 "explanation": "cur = 1 + 2 = 3."},
+                {"id": "q2_lookup", "prompt": "Khi cur = 3, k = 3, ta tra cứu khóa nào trong cnt? (cur - k)", "accepted": ["0"],
+                 "explanation": "cur - k = 3 - 3 = 0, cnt[0] = 1 nên ans tăng 1."},
+                {"id": "q3_ans", "prompt": "Kết quả cuối cùng ans cho nums = [1, 2, 3], k = 3 là bao nhiêu?", "accepted": ["2"],
+                 "explanation": "Có 2 đoạn [1, 2] và [3]."},
+            ],
+        },
+    ],
+    "TASK_CP_ARRAY_SUM_STDIO": [
+        {
+            "title": "Truy vết đọc STDIN – Tổng dãy số",
+            "problem_context": "Input STDIN:\n3\n-2 5 7",
+            "description": "Kiểm tra cách tách token và tính tổng.",
+            "questions": [
+                {"id": "q1_n", "prompt": "Số lượng phần tử N đọc từ dòng đầu là bao nhiêu?", "accepted": ["3"],
+                 "explanation": "Token đầu tiên là 3."},
+                {"id": "q2_out", "prompt": "Chương trình in ra STDOUT kết quả nào?", "accepted": ["10"],
+                 "explanation": "-2 + 5 + 7 = 10."},
+            ],
+        },
+    ],
 }
 
 

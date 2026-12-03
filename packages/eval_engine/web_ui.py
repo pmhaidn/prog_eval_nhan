@@ -55,6 +55,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .nav-item.active { background: var(--primary); color: #fff; }
     .sidebar-collapsed { display: none !important; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -1243,6 +1244,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
     .nav-item.active { background: var(--primary); color: #fff; }
     .sidebar-collapsed { display: none !important; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Topbar -->
@@ -1375,6 +1377,10 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
             </div>
           </div>
           <div id="classSummaryCards" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-xs"></div>
+          <div class="mb-4 bg-[#F5F6F8] border border-[#E4E7EC] rounded-xl p-3.5">
+            <div class="text-xs font-bold text-[#1F2537] mb-2">Biểu đồ So sánh Thực nghiệm (TN) vs Đối chứng (ĐC)</div>
+            <canvas id="classTnDcChart" height="90"></canvas>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead><tr class="border-b border-[#E4E7EC] text-[#5D6575] text-[11px]">
@@ -1438,7 +1444,29 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
             <textarea id="ntBoiler" rows="4" placeholder="Mã mẫu Python (def solve(nums): ...)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
             <textarea id="ntRef" rows="4" placeholder="Lời giải mẫu Python (dùng kiểm định test biên)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
           </div>
-          <textarea id="ntTests" rows="3" placeholder='JSON test chuẩn (>=2 test), vd: [{"input_args":{"nums":[1,3,2]},"expected_output":3,"hidden":false},{"input_args":{"nums":[-5,-1]},"expected_output":-1,"hidden":true}]' class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+          <div class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[#1F2537]">Bộ Test Chuẩn (nhập trực quan theo dòng thi đấu hoặc JSON)</span>
+              <span class="text-[11px] text-[#5D6575]">Cần tối thiểu 2 test</span>
+            </div>
+            <div class="grid md:grid-cols-12 gap-2">
+              <textarea id="tcBuilderIn" rows="2" placeholder="Đầu vào (vd: 1 2 3&#10;4 hoặc stdin nhiều dòng)" class="md:col-span-5 bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+              <input id="tcBuilderExp" placeholder="Kết quả mong đợi (vd: 10)" class="md:col-span-3 bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+              <input id="tcBuilderDesc" placeholder="Mô tả test" class="md:col-span-4 bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-4">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tcBuilderHidden" type="checkbox"> <span>Test ẩn</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tcBuilderComplexity" type="checkbox"> <span>Test hiệu năng</span></label>
+              </div>
+              <button type="button" onclick="addTeacherTestCase()" class="btn-soft px-3 py-1">+ Thêm Test</button>
+            </div>
+            <div id="teacherTestCasesList" class="space-y-1.5"></div>
+            <details class="pt-1">
+              <summary class="text-[11px] text-[#5D6575] cursor-pointer select-none">Xem / Chỉnh sửa JSON test nâng cao</summary>
+              <textarea id="ntTests" rows="3" placeholder='JSON test chuẩn (>=2 test)' class="mt-1.5 w-full bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+            </details>
+          </div>
           <div class="flex items-center justify-between">
             <span id="ntMsg" class="text-[#1E7B52] font-semibold"></span>
             <button id="ntSubmitBtn" onclick="saveTeacherTask()" class="btn-primary px-4 py-1.5">Thêm bài toán</button>
@@ -1652,6 +1680,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
         <div>Lượt nộp: <b>${esc(g.submissions_count)}</b> • Rubric TB: <b>${esc(g.avg_rubric_score ?? '—')}</b> • Test chuẩn TB: <b>${pct(g.avg_tests_passed_ratio)}</b> • Test biên TB: <b>${esc(g.avg_edge_tests ?? '—')}</b></div>
       </div>`;
       document.getElementById('classSummaryCards').innerHTML = card('Nhóm Thực nghiệm (TN)', s.experimental || {}, 'text-[#1E7B52]') + card('Nhóm Đối chứng (ĐC)', s.control || {}, 'text-[#1F2537]');
+      renderClassChart(s);
       const tb = document.getElementById('classReportBody'); tb.innerHTML = '';
       if (!(d.rows || []).length) { tb.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-[#5D6575] italic">Chưa có dữ liệu lớp.</td></tr>'; return; }
       d.rows.forEach(r => {
@@ -1663,6 +1692,27 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
           <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F1F3F7] text-[#1F2537]">${esc((r.rank||{}).label||'—')}</span></td>
           <td class="py-2 px-2 text-[11px] text-[#353B48]">${esc(r.comment)}</td>`;
         tb.appendChild(tr);
+      });
+    }
+
+    let classChartInst = null;
+    function renderClassChart(s) {
+      const ctx = document.getElementById('classTnDcChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const exp = (s && s.experimental) || {}, ctrl = (s && s.control) || {};
+      const dataExp = [exp.avg_rubric_score || 0, Math.round((exp.avg_tests_passed_ratio || 0) * 400) / 100, exp.avg_edge_tests || 0];
+      const dataCtrl = [ctrl.avg_rubric_score || 0, Math.round((ctrl.avg_tests_passed_ratio || 0) * 400) / 100, ctrl.avg_edge_tests || 0];
+      if (classChartInst) classChartInst.destroy();
+      classChartInst = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Rubric TB (thang 4)', 'Test chuẩn TB (quy thang 4)', 'Số Test biên TB'],
+          datasets: [
+            { label: 'Thực nghiệm (TN)', data: dataExp, backgroundColor: '#1E7B52', borderRadius: 6 },
+            { label: 'Đối chứng (ĐC)', data: dataCtrl, backgroundColor: '#1F2537', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, scales: { y: { beginAtZero: true } } }
       });
     }
 
@@ -1792,7 +1842,61 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       if (r.ok) { loadQueue(); loadAgreement(); openDetail(currentDetail.id); }
     }
 
-    let teacherTasksCache = [];
+    let teacherTasksCache = [], teacherFormTests = [];
+    function renderTeacherTestCases(){
+      const box = document.getElementById('teacherTestCasesList');
+      const rawEl = document.getElementById('ntTests');
+      if (rawEl) rawEl.value = JSON.stringify(teacherFormTests, null, 2);
+      if (!box) return;
+      box.innerHTML = teacherFormTests.map((tc, i) => `
+        <div class="bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <div class="truncate"><b>#${i+1}</b> ${tc.hidden ? '<span class="px-1.5 py-0.5 rounded bg-[#FDF4E7] text-[#9A5A06] font-semibold">Ẩn</span> ' : ''}${tc.is_complexity_test ? '<span class="px-1.5 py-0.5 rounded bg-[#F1F3F7] text-[#1F2537] font-semibold">Hiệu năng</span> ' : ''}<code class="font-mono">${esc(JSON.stringify(tc.input_args))}</code> ➔ <code class="font-mono font-bold">${esc(JSON.stringify(tc.expected_output))}</code> <span class="text-[#5D6575]">${esc(tc.edge_description || '')}</span></div>
+          <button type="button" onclick="removeTeacherTestCase(${i})" class="text-[#D0372D] hover:underline shrink-0">Xóa</button>
+        </div>
+      `).join('') || '<div class="text-[11px] text-[#5D6575] italic">Chưa có test case nào.</div>';
+    }
+    function addTeacherTestCase(){
+      const rawIn = document.getElementById('tcBuilderIn').value;
+      const expRaw = document.getElementById('tcBuilderExp').value.trim();
+      const desc = document.getElementById('tcBuilderDesc').value.trim();
+      const hidden = document.getElementById('tcBuilderHidden').checked;
+      const isComp = document.getElementById('tcBuilderComplexity').checked;
+      const mode = document.getElementById('ntIoMode').value;
+      const inf = (document.getElementById('ntIn').value || '').toLowerCase();
+      if (!rawIn.trim() && !rawIn.includes('\\n')) { alert('Nhập dữ liệu đầu vào'); return; }
+      if (!expRaw) { alert('Nhập kết quả mong đợi'); return; }
+      let input_args;
+      try {
+        if (mode === 'stdio') {
+          input_args = {stdin: rawIn.replace(/\\r/g, '')};
+        } else if (rawIn.trim().startsWith('{')) {
+          input_args = JSON.parse(rawIn.trim());
+        } else {
+          const lines = rawIn.replace(/\\r/g, '').split('\\n');
+          const parseArr = s => { const c = (s||'').trim().replace(/^\\[|\\]$/g,'').trim(); return (!c || c==='empty') ? [] : c.split(/[\\s,]+/).filter(Boolean).map(Number); };
+          if (!inf.includes('list') && inf.includes('int')) input_args = {n: parseInt(lines[0].trim(), 10)};
+          else if (inf.includes('list') && !inf.includes(',')) input_args = {nums: parseArr(lines[0])};
+          else {
+            const key2 = inf.includes('k:') ? 'k' : 'target';
+            input_args = {nums: parseArr(lines[0])};
+            input_args[key2] = parseInt((lines[1] || '0').trim(), 10);
+          }
+        }
+      } catch(e) { alert('Đầu vào không hợp lệ: ' + e); return; }
+      let expected_output;
+      if (mode === 'stdio') expected_output = expRaw;
+      else { try { expected_output = JSON.parse(expRaw); } catch(e) { expected_output = expRaw; } }
+      const item = {input_args, expected_output, hidden, edge_description: desc || (hidden ? 'Test ẩn' : 'Test mẫu')};
+      if (isComp) { item.is_complexity_test = true; item.time_budget_ms = 40.0; }
+      teacherFormTests.push(item);
+      document.getElementById('tcBuilderIn').value = '';
+      document.getElementById('tcBuilderExp').value = '';
+      document.getElementById('tcBuilderDesc').value = '';
+      document.getElementById('tcBuilderHidden').checked = false;
+      document.getElementById('tcBuilderComplexity').checked = false;
+      renderTeacherTestCases();
+    }
+    function removeTeacherTestCase(i){ teacherFormTests.splice(i, 1); renderTeacherTestCases(); }
     async function loadTeacherTasks(){
       const r = await api('/api/teacher/tasks');
       if (!r.ok) return;
@@ -1831,7 +1935,8 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('ntConstraints').value = t.constraints || '';
       document.getElementById('ntBoiler').value = t.boilerplate_code || '';
       document.getElementById('ntRef').value = t.reference_solution || '';
-      document.getElementById('ntTests').value = JSON.stringify(t.standard_test_cases || [], null, 2);
+      teacherFormTests = Array.isArray(t.standard_test_cases) ? JSON.parse(JSON.stringify(t.standard_test_cases)) : [];
+      renderTeacherTestCases();
       document.getElementById('ntFormHeading').innerHTML = '<i class="fa-solid fa-pen-to-square text-[#B4703E]"></i> Chỉnh sửa Bài toán: ' + esc(t.id);
       document.getElementById('ntSubmitBtn').textContent = 'Lưu thay đổi';
       document.getElementById('ntCancelEditBtn').classList.remove('hidden');
@@ -1842,6 +1947,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       ['ntEditId','ntTitle','ntCat','ntFn','ntIn','ntOut','ntDesc','ntConstraints','ntBoiler','ntRef','ntTests'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('ntDiff').value = 'Medium';
       document.getElementById('ntIoMode').value = 'function';
+      teacherFormTests = []; renderTeacherTestCases();
       document.getElementById('ntFormHeading').innerHTML = '<i class="fa-solid fa-code-branch text-[#B4703E]"></i> Thêm Bài toán Mới';
       document.getElementById('ntSubmitBtn').textContent = 'Thêm bài toán';
       document.getElementById('ntCancelEditBtn').classList.add('hidden');
