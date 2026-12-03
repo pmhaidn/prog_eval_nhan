@@ -157,6 +157,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
           <div class="lg:col-span-4 space-y-4">
             <div class="card p-5 space-y-2.5">
+              <h3 class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-[#B4703E]"></i>Nhiệm vụ Giảng viên Giao</h3>
+              <div id="homeAssignmentsBox" class="space-y-2 text-xs text-[#5D6575]">Chưa có nhiệm vụ thích ứng nào.</div>
+            </div>
+            <div class="card p-5 space-y-2.5">
               <h3 class="text-sm font-bold text-[#171B26]">Gợi ý Tiếp theo</h3>
               <div id="homeRecommendedBox" class="text-xs text-[#5D6575]">Đang tải gợi ý...</div>
             </div>
@@ -596,10 +600,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         grid.appendChild(div);
       });
       try {
-        const [bhRes, skRes, subRes] = await Promise.all([
-          api('/api/student/my-behavior'), api('/api/student/skills'), api('/api/submissions/' + encodeURIComponent(me.id))
+        const [bhRes, skRes, subRes, asgRes] = await Promise.all([
+          api('/api/student/my-behavior'), api('/api/student/skills'), api('/api/submissions/' + encodeURIComponent(me.id)), api('/api/student/assignments')
         ]);
-        const bh = await bhRes.json(), sk = await skRes.json(), subs = await subRes.json();
+        const bh = await bhRes.json(), sk = await skRes.json(), subs = await subRes.json(), asgData = asgRes.ok ? await asgRes.json() : {assignments: []};
+        const asgBox = document.getElementById('homeAssignmentsBox');
+        const asgs = asgData.assignments || [];
+        if (asgBox) {
+          asgBox.innerHTML = asgs.length ? asgs.slice(0, 5).map(a => {
+            const done = a.status === 'completed';
+            const badge = done ? 'bg-[#E6F4EC] text-[#1E7B52]' : 'bg-[#FDF4E7] text-[#9A5A06]';
+            const btn = (!done && a.task_id) ? `<button onclick="document.getElementById('taskSelect').value='${esc(a.task_id)}'; loadTask('${esc(a.task_id)}'); switchStudentMenu('ide');" class="btn-primary px-2.5 py-1 text-[11px] mt-1.5">Thực hiện ngay</button>` : '';
+            return `<div class="p-2.5 rounded-xl bg-[#F5F6F8] border border-[#E4E7EC]">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-bold text-[#171B26]">${esc(a.action_label)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}">${done ? 'Đã hoàn thành' : 'Chờ làm'}</span>
+              </div>
+              <div class="text-[#353B48]">${esc(a.reason)}</div>
+              ${btn}
+            </div>`;
+          }).join('') : 'Chưa có nhiệm vụ thích ứng nào.';
+        }
         document.getElementById('homeStatSubs').textContent = Array.isArray(subs) ? subs.length : 0;
         document.getElementById('homeStatBh').textContent = bh.average_score !== null && bh.average_score !== undefined ? (bh.average_score + '/100') : '—';
         document.getElementById('homeStatSkills').textContent = (sk.skills || []).length;
@@ -1377,6 +1398,22 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
         <button onclick="closeDetail()" class="text-[#5D6575] hover:text-[#171B26]"><i class="fa-solid fa-xmark text-base"></i></button>
       </div>
       <div id="dBody" class="space-y-3"></div>
+      <div class="mt-4 border-t border-[#EFF1F4] pt-3 bg-[#F5F6F8] p-3.5 rounded-xl">
+        <h4 class="font-bold text-[#1F2537] mb-2 flex items-center gap-1.5"><i class="fa-solid fa-paper-plane text-[#B4703E]"></i>Giao Nhiệm vụ Luyện tập Thích ứng (Adaptive Assignment)</h4>
+        <div class="grid sm:grid-cols-3 gap-2 mb-2">
+          <select id="adaptActionType" class="bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            <option value="edge_case_drill">Luyện tập Thiết kế Test Biên</option>
+            <option value="code_tracing_drill">Luyện tập Code Tracing</option>
+            <option value="algorithm_practice">Thực hành Tư duy Thuật toán</option>
+            <option value="scaffolding_support">Hỗ trợ Giàn giáo Gợi ý</option>
+          </select>
+          <input id="adaptReason" placeholder="Lý do / hướng dẫn cho sinh viên..." class="sm:col-span-2 bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+        </div>
+        <div class="flex items-center justify-between">
+          <span id="adaptMsg" class="text-[#1E7B52] font-semibold"></span>
+          <button onclick="assignAdaptiveForCurrentStudent()" class="btn-soft px-3.5 py-1.5">Giao nhiệm vụ</button>
+        </div>
+      </div>
       <div class="mt-4 border-t border-[#EFF1F4] pt-3">
         <h4 class="font-bold text-[#9A5A06] mb-2">Phiếu thẩm định của giảng viên (điểm AI được giữ nguyên)</h4>
         <div class="flex flex-wrap gap-3 items-center mb-2">
@@ -1596,9 +1633,22 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       box.innerHTML = DOMAINS.map(k => '<label class="flex flex-col font-semibold">' + esc(k) + '<input type="number" min="1" max="4" step="0.1" id="rs_' + k +
         '" value="' + esc((ai.scores || {})[k] ?? '') + '" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2 py-1 mt-1"></label>').join('');
       document.getElementById('rReason').value = ''; document.getElementById('rMsg').textContent = '';
+      if (document.getElementById('adaptReason')) document.getElementById('adaptReason').value = '';
+      if (document.getElementById('adaptMsg')) document.getElementById('adaptMsg').textContent = '';
       document.getElementById('detailModal').classList.remove('hidden');
     }
     function closeDetail(){ document.getElementById('detailModal').classList.add('hidden'); }
+    async function assignAdaptiveForCurrentStudent(){
+      if (!currentDetail) return;
+      const reason = document.getElementById('adaptReason').value.trim();
+      const action_type = document.getElementById('adaptActionType').value;
+      const msg = document.getElementById('adaptMsg');
+      if (!reason) { msg.textContent = 'Nhập lý do / hướng dẫn'; return; }
+      const r = await api('/api/teacher/adapt-assign', {method:'POST', body:{student_id: currentDetail.student_id, task_id: currentDetail.task_id, action_type, reason}});
+      const d = await r.json();
+      msg.textContent = r.ok ? '✓ Đã giao nhiệm vụ thích ứng cho sinh viên.' : ('Lỗi: ' + (d.detail || 'không hợp lệ'));
+      if (r.ok) document.getElementById('adaptReason').value = '';
+    }
 
     async function submitReview(){
       if (!currentDetail) return;

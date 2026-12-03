@@ -988,6 +988,12 @@ def api_save_student_profile(req: LearnerProfileRequest, user=Depends(current_us
     return {"success": True, **save_learner_profile(db, user.id, req.model_dump())}
 
 
+@app.get("/api/student/assignments")
+def api_get_student_assignments(user=Depends(current_user), db=Depends(get_db)):
+    model = build_learner_model_6d(db, user.id)
+    return {"assignments": model.get("assignments", [])}
+
+
 # ------------------------------------------------------------------------------
 # Teacher portal (HITL)
 # ------------------------------------------------------------------------------
