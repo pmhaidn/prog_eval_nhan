@@ -1315,6 +1315,40 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
           </div>
         </div>
 
+        <div class="card p-5 text-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-flask text-[#B4703E]"></i> Quản lý Học phần &amp; Phân nhóm Thực nghiệm (TN / ĐC)</h2>
+            <button onclick="loadStudyCourses()" class="btn-soft text-xs px-3 py-1">Làm mới</button>
+          </div>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="space-y-2 bg-[#F5F6F8] p-3.5 rounded-xl border border-[#E4E7EC]">
+              <div class="font-bold text-[#1F2537]">1. Tạo Học phần mới</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="courseCode" placeholder="Mã HP (vd: SPTH2026)" class="bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+                <input id="courseTerm" placeholder="Học kỳ (vd: HK1-2026)" class="bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              </div>
+              <input id="courseName" placeholder="Tên học phần (vd: Cấu trúc dữ liệu &amp; Giải thuật)" class="w-full bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="courseMsg" class="text-[#1E7B52] font-semibold"></span>
+                <button onclick="createStudyCourse()" class="btn-primary px-3.5 py-1.5">Tạo học phần</button>
+              </div>
+            </div>
+            <div class="space-y-2 bg-[#F5F6F8] p-3.5 rounded-xl border border-[#E4E7EC]">
+              <div class="font-bold text-[#1F2537]">2. Phân nhóm Ngẫu nhiên Cân bằng (TN / ĐC)</div>
+              <div class="grid grid-cols-3 gap-2">
+                <select id="studyCourseSelect" onchange="loadStudyEnrollments()" class="col-span-2 bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"></select>
+                <input id="studyRound" type="number" min="1" value="1" placeholder="Vòng" class="bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              </div>
+              <textarea id="studyUserIds" rows="2" placeholder="Nhập danh sách mã SV (cách nhau bởi dấu phẩy hoặc xuống dòng)" class="w-full bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <span id="assignMsg" class="text-[#1E7B52] font-semibold"></span>
+                <button onclick="autoAssignGroups()" class="btn-primary px-3.5 py-1.5">Chia nhóm TN / ĐC</button>
+              </div>
+            </div>
+          </div>
+          <div id="studyEnrollmentsBox" class="overflow-x-auto"></div>
+        </div>
+
         <div class="card p-5 text-xs">
           <h2 class="text-sm font-bold text-[#171B26] mb-3 flex items-center gap-2"><i class="fa-solid fa-users text-[#1E7B52]"></i> Quản lý Tài khoản Sinh viên</h2>
           <div class="grid md:grid-cols-2 gap-4">
@@ -1378,7 +1412,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
       if (view === 'care') loadCareBoard();
       if (view === 'class') loadClassReport();
-      if (view === 'admin') loadAgreement();
+      if (view === 'admin') { loadAgreement(); loadStudyCourses(); }
     }
 
     async function init(){
@@ -1575,6 +1609,65 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       const d = await r.json();
       document.getElementById('rMsg').textContent = r.ok ? '✓ Đã lưu thẩm định.' : (typeof d.detail === 'string' ? d.detail : 'Dữ liệu không hợp lệ');
       if (r.ok) { loadQueue(); loadAgreement(); openDetail(currentDetail.id); }
+    }
+
+    async function loadStudyCourses(){
+      const r = await api('/api/study/courses');
+      if (!r.ok) return;
+      const courses = await r.json();
+      const sel = document.getElementById('studyCourseSelect');
+      const prev = sel.value;
+      sel.innerHTML = courses.length
+        ? courses.map(c => `<option value="${esc(c.id)}">${esc(c.code)} – ${esc(c.name)}${c.term ? ' (' + esc(c.term) + ')' : ''}</option>`).join('')
+        : '<option value="">(Chưa có học phần)</option>';
+      if (prev && courses.some(c => String(c.id) === String(prev))) sel.value = prev;
+      if (courses.length) loadStudyEnrollments();
+      else document.getElementById('studyEnrollmentsBox').innerHTML = '<i class="text-[#5D6575]">Hãy tạo học phần trước khi phân nhóm.</i>';
+    }
+    async function createStudyCourse(){
+      const code = document.getElementById('courseCode').value.trim();
+      const name = document.getElementById('courseName').value.trim();
+      const term = document.getElementById('courseTerm').value.trim() || null;
+      const msg = document.getElementById('courseMsg');
+      if (!code || !name) { msg.textContent = 'Nhập đủ mã và tên HP'; return; }
+      const r = await api('/api/study/courses', {method:'POST', body:{code, name, term}});
+      const d = await r.json();
+      msg.textContent = r.ok ? '✓ Đã tạo học phần.' : ('Lỗi: ' + (d.detail || 'không hợp lệ'));
+      if (r.ok) { document.getElementById('courseCode').value=''; document.getElementById('courseName').value=''; await loadStudyCourses(); document.getElementById('studyCourseSelect').value = String(d.id); loadStudyEnrollments(); }
+    }
+    async function loadStudyEnrollments(){
+      const cid = document.getElementById('studyCourseSelect').value;
+      const box = document.getElementById('studyEnrollmentsBox');
+      if (!cid) { box.innerHTML = ''; return; }
+      const r = await api('/api/study/enrollments?course_id=' + encodeURIComponent(cid));
+      if (!r.ok) return;
+      const list = await r.json();
+      if (!list.length) { box.innerHTML = '<i class="text-[#5D6575]">Chưa có sinh viên nào được phân nhóm trong học phần này.</i>'; return; }
+      const tn = list.filter(x => x.study_group === 'EXPERIMENTAL').length;
+      const dc = list.filter(x => x.study_group === 'CONTROL').length;
+      box.innerHTML = `<div class="mb-2 text-[#353B48]">Tổng: <b>${list.length}</b> SV • Thực nghiệm (TN): <b class="text-[#1E7B52]">${tn}</b> • Đối chứng (ĐC): <b class="text-[#9A5A06]">${dc}</b></div>` +
+        '<table class="w-full text-left border-collapse"><thead><tr class="text-[#5D6575] border-b border-[#E4E7EC]"><th class="py-1.5 pr-3">Mã SV</th><th class="py-1.5 pr-3">Nhóm</th><th class="py-1.5 pr-3">Vòng</th><th class="py-1.5">Thao tác</th></tr></thead><tbody>' +
+        list.map(e => {
+          const nextG = e.study_group === 'EXPERIMENTAL' ? 'CONTROL' : 'EXPERIMENTAL';
+          const badge = e.study_group === 'EXPERIMENTAL' ? 'bg-[#E6F4EC] text-[#1E7B52]' : 'bg-[#FDF4E7] text-[#9A5A06]';
+          return `<tr class="border-b border-[#EFF1F4]"><td class="py-1.5 pr-3 font-mono font-semibold">${esc(e.user_id)}</td><td class="py-1.5 pr-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badge}">${esc(groupLabel(e.study_group))}</span></td><td class="py-1.5 pr-3">Vòng ${esc(e.experiment_round)}</td><td class="py-1.5"><button onclick="moveStudyGroup(${esc(e.course_id)}, '${esc(e.user_id)}', '${nextG}', ${esc(e.experiment_round)})" class="btn-soft px-2 py-0.5 text-[11px]">Đổi sang ${groupLabel(nextG)}</button></td></tr>`;
+        }).join('') + '</tbody></table>';
+    }
+    async function autoAssignGroups(){
+      const cid = parseInt(document.getElementById('studyCourseSelect').value, 10);
+      const rnd = parseInt(document.getElementById('studyRound').value || '1', 10);
+      const raw = document.getElementById('studyUserIds').value || '';
+      const ids = raw.split(/[\\s,;]+/).map(s => s.trim()).filter(Boolean);
+      const msg = document.getElementById('assignMsg');
+      if (!cid || !ids.length) { msg.textContent = 'Chọn HP và nhập mã SV'; return; }
+      const r = await api('/api/study/enrollments/auto-assign', {method:'POST', body:{course_id: cid, user_ids: ids, experiment_round: rnd}});
+      const d = await r.json();
+      msg.textContent = r.ok ? `✓ Đã phân ${d.assigned} SV (tổng TN/ĐC cân bằng).` : ('Lỗi: ' + (d.detail || 'không hợp lệ'));
+      if (r.ok) { document.getElementById('studyUserIds').value=''; loadStudyEnrollments(); }
+    }
+    async function moveStudyGroup(cid, uid, group, rnd){
+      const r = await api('/api/study/enrollments', {method:'POST', body:{course_id: cid, user_id: uid, study_group: group, experiment_round: rnd}});
+      if (r.ok) loadStudyEnrollments();
     }
 
     async function loadAgreement(){
