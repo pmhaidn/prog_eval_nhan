@@ -189,12 +189,22 @@ class ProgrammingCodeSandbox:
         n_std = len(standard_tests)
         std_results, edge_results = [], []
         std_pass = 0
+        complexity_warning = None
         for i, c in enumerate(out_cases[:n_std]):
             hidden = c["hidden"]
             std_pass += int(bool(c["passed"]))
             err = c.get("error")
+            is_complexity = bool(standard_tests[i].get("is_complexity_test", False))
+            budget_ms = float(standard_tests[i].get("time_budget_ms") or 50.0)
+            t_ms = float(c["time_ms"] or 0.0)
+            if is_complexity and c["passed"] and t_ms > budget_ms and complexity_warning is None:
+                complexity_warning = (
+                    f"Cảnh báo độ phức tạp (D2.1/D5): Test hiệu năng quy mô lớn chạy mất {round(t_ms, 2)}ms "
+                    f"(ngưỡng tối ưu {budget_ms}ms). Hãy tối ưu thuật toán (ví dụ giảm từ O(N²)/O(N) xuống O(N)/O(log N))."
+                )
             std_results.append({
                 "test_index": i + 1, "is_edge": False, "hidden": hidden,
+                "is_complexity_test": is_complexity,
                 "edge_description": "" if hidden else standard_tests[i].get("edge_description", ""),
                 "input_args": c["input"], "expected_output": c["expected"], "actual_output": c["actual"],
                 "passed": bool(c["passed"]), "execution_time_ms": c["time_ms"],
@@ -236,6 +246,7 @@ class ProgrammingCodeSandbox:
             "edge_tests_total": edge_total,
             "edge_tests_passed_ratio": round(edge_pass / edge_total, 4) if edge_total else 0.0,
             "edge_validated_by_reference": ref is not None,
+            "complexity_warning": complexity_warning,
             "standard_results": std_results,
             "edge_results": edge_results,
             "stdout": (res.get("stdout") or "")[-2000:],

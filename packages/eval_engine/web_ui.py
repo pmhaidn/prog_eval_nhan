@@ -1046,6 +1046,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         div.className = 'p-2.5 rounded-lg text-xs bg-[#FDEDEC] border border-[#F8CECB] text-[#D0372D] whitespace-pre-wrap';
         div.textContent = data.message; stdBox.appendChild(div);
       }
+      if (data.complexity_warning) {
+        const w = document.createElement('div');
+        w.className = 'p-2.5 rounded-lg text-xs bg-[#FDF4E7] border border-[#F2D3A8] text-[#9A5A06] flex items-start gap-2 mb-1';
+        w.innerHTML = `<i class="fa-solid fa-gauge-high mt-0.5 shrink-0"></i><span>${esc(data.complexity_warning)}</span>`;
+        stdBox.appendChild(w);
+      }
       (data.standard_results || []).forEach(r => {
         const div = document.createElement('div');
         div.className = `p-2.5 rounded-lg text-xs flex items-center justify-between border ${r.passed ? 'bg-[#E6F4EC] border-[#B7DFC7] text-[#1E7B52]' : 'bg-[#FDEDEC] border-[#F8CECB] text-[#D0372D]'}`;

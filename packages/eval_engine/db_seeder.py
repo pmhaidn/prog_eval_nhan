@@ -110,6 +110,9 @@ def _tasks():
                  "edge_description": "Ẩn: Mảng 2 phần tử bị xoay"},
                 {"input_args": {"nums": [5, 1, 3], "target": 5}, "expected_output": 0, "hidden": True,
                  "edge_description": "Ẩn: Target ở phần tử đầu"},
+                {"input_args": {"nums": list(range(2500, 5000)) + list(range(0, 2500)), "target": 2499},
+                 "expected_output": 4999, "hidden": True, "is_complexity_test": True, "time_budget_ms": 5.0,
+                 "edge_description": "Ẩn: Kiểm thử hiệu năng O(log N) với N = 5000"},
             ],
             edge_case_hints=[
                 "Kiểm tra trường hợp mảng rỗng: nums = [], target = 5 -> Expected: -1",
@@ -164,6 +167,9 @@ def _tasks():
                  "edge_description": "Ẩn: Hai số giống nhau"},
                 {"input_args": {"nums": [0, 4, 3, 0], "target": 0}, "expected_output": [0, 3], "hidden": True,
                  "edge_description": "Ẩn: Hai số 0"},
+                {"input_args": {"nums": list(range(1, 3001)), "target": 5999},
+                 "expected_output": [2998, 2999], "hidden": True, "is_complexity_test": True, "time_budget_ms": 40.0,
+                 "edge_description": "Ẩn: Kiểm thử hiệu năng O(N) với N = 3000"},
             ],
             edge_case_hints=[
                 "Thử với số âm: nums = [-3, 4, 3, 90], target = 0 -> Expected: [0, 2]",
