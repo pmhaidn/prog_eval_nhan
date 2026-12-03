@@ -22,7 +22,7 @@ import json
 from typing import Dict, Any, List, Optional
 
 from packages.common import safe_sandbox
-from .multi_lang_sandbox import run_compiled_tests, static_check_compiled
+from .multi_lang_sandbox import run_compiled_tests, run_stdio_tests, static_check_compiled
 
 
 class CodeSandboxSecurityError(Exception):
@@ -99,12 +99,15 @@ class ProgrammingCodeSandbox:
 
     # ------------------------------------------------------------------ reference oracle
     def _reference_outputs(self, reference_solution: str, function_name: str,
-                           inputs: List[Any]) -> Optional[List[Dict[str, Any]]]:
+                           inputs: List[Any], io_mode: str = "function") -> Optional[List[Dict[str, Any]]]:
         if not reference_solution or not inputs:
             return None
-        res = safe_sandbox.run_function_tests(
-            reference_solution, function_name,
-            [{"input": inp, "hidden": False} for inp in inputs], timeout_s=self.timeout_seconds)
+        cases = [{"input": inp, "hidden": False} for inp in inputs]
+        if io_mode == "stdio":
+            res = run_stdio_tests(reference_solution, "python", cases, timeout_s=self.timeout_seconds)
+        else:
+            res = safe_sandbox.run_function_tests(
+                reference_solution, function_name, cases, timeout_s=self.timeout_seconds)
         if res.get("status") != "OK":
             return None
         return [{"ok": c["error"] is None, "output": c["actual"]} for c in res["cases"]]
@@ -118,25 +121,28 @@ class ProgrammingCodeSandbox:
         function_name: Optional[str] = None,
         reference_solution: Optional[str] = None,
         language: str = "python",
+        io_mode: str = "function",
     ) -> Dict[str, Any]:
         custom_edge_tests = list(custom_edge_tests or [])
         standard_tests = list(standard_tests or [])
         lang = (language or "python").lower()
+        mode = (io_mode or "function").lower()
 
-        if lang == "python":
-            sec_err = self.analyze_ast_security(student_code or "")
-            if sec_err:
-                etype = "SyntaxError" if sec_err.startswith("Lỗi cú pháp") else "SecurityViolation"
-                return self._failure(etype, sec_err, standard_tests, len(custom_edge_tests))
-        else:
-            sec_err = static_check_compiled(student_code or "", lang)
-            if sec_err:
-                return self._failure("SecurityViolation", sec_err, standard_tests, len(custom_edge_tests))
+        if mode != "stdio":
+            if lang == "python":
+                sec_err = self.analyze_ast_security(student_code or "")
+                if sec_err:
+                    etype = "SyntaxError" if sec_err.startswith("Lỗi cú pháp") else "SecurityViolation"
+                    return self._failure(etype, sec_err, standard_tests, len(custom_edge_tests))
+            else:
+                sec_err = static_check_compiled(student_code or "", lang)
+                if sec_err:
+                    return self._failure("SecurityViolation", sec_err, standard_tests, len(custom_edge_tests))
 
         # ---- validate the student's edge tests against the reference solution
         public_keys = {canonical_json(_tc_input(t)) for t in standard_tests if not t.get("hidden")}
         edge_inputs = [_tc_input(t) for t in custom_edge_tests]
-        ref = self._reference_outputs(reference_solution or "", function_name or "", edge_inputs)
+        ref = self._reference_outputs(reference_solution or "", function_name or "", edge_inputs, io_mode=mode)
         seen = set()
         edge_meta = []
         for i, tc in enumerate(custom_edge_tests):
@@ -150,7 +156,10 @@ class ProgrammingCodeSandbox:
                 meta["input_valid"] = r["ok"]
                 if r["ok"]:
                     meta["oracle"] = r["output"]
-                    meta["expected_verified"] = safe_sandbox.outputs_equal(r["output"], declared)
+                    if mode == "stdio":
+                        meta["expected_verified"] = str(r["output"]).strip() == str(declared).strip()
+                    else:
+                        meta["expected_verified"] = safe_sandbox.outputs_equal(r["output"], declared)
                 else:
                     meta["expected_verified"] = False
             meta["counted"] = (meta["input_valid"] and not meta["duplicate"] and not meta["same_as_public_test"]
@@ -168,7 +177,9 @@ class ProgrammingCodeSandbox:
                 c["expected"] = edge_meta[i]["oracle"]
             cases.append(c)
 
-        if lang == "python":
+        if mode == "stdio":
+            res = run_stdio_tests(student_code, lang, cases, timeout_s=max(self.timeout_seconds, 4.0))
+        elif lang == "python":
             res = safe_sandbox.run_function_tests(student_code, function_name or "", cases,
                                                   timeout_s=self.timeout_seconds)
         else:

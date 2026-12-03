@@ -25,6 +25,7 @@ TASK3_ID = "TASK_DP_CLIMB_STAIRS"
 TASK4_ID = "TASK_DP_MAX_SUBARRAY"
 TASK5_ID = "TASK_DP_HOUSE_ROBBER"
 TASK6_ID = "TASK_ARRAY_SUBARRAY_SUM_K"
+TASK7_ID = "TASK_CP_ARRAY_SUM_STDIO"
 
 _T1_REFERENCE = """def search(nums: list, target: int) -> int:
     left, right = 0, len(nums) - 1
@@ -388,6 +389,63 @@ def _tasks():
                 "concept": ["Nếu tổng tiền tố tại j là S[j] và tại i là S[i], khi nào đoạn (i..j] có tổng bằng k?"],
                 "algorithm": ["Lưu tần suất xuất hiện của các tổng tiền tố vào bảng băm, khởi tạo {0: 1}."],
                 "debug": ["Đừng quên khởi tạo cnt[0] = 1 để đếm cả các mảng con bắt đầu từ chỉ số 0."],
+            },
+        ),
+        dict(
+            id=TASK7_ID,
+            title="Tổng dãy số nguyên – Lập trình Thi đấu (STDIN/STDOUT)",
+            slug="cp-array-sum-stdio",
+            category="Lập trình Thi đấu (STDIN/STDOUT)",
+            difficulty="Easy",
+            io_mode="stdio",
+            function_name="main",
+            description=(
+                "Bài toán chuẩn **Lập trình Thi đấu (nhập/xuất chuẩn STDIN/STDOUT)**.\n\n"
+                "Cho số nguyên `N` ở dòng đầu tiên, và `N` số nguyên `a_1, a_2, ..., a_N` ở dòng thứ hai (cách nhau bởi dấu cách).\n"
+                "Hãy tính và in ra màn hình **tổng** của `N` số nguyên đó.\n\n"
+                "**Ví dụ Input:**\n"
+                "```\n4\n1 2 3 4\n```\n"
+                "**Ví dụ Output:**\n"
+                "```\n10\n```"
+            ),
+            input_format="stdin: Dòng 1 gồm N; Dòng 2 gồm N số nguyên",
+            output_format="stdout: Một số nguyên là tổng dãy số",
+            constraints="0 <= N <= 10^5; -10^9 <= a_i <= 10^9",
+            boilerplate_code=(
+                "import sys\n\n"
+                "def solve():\n"
+                "    data = sys.stdin.read().split()\n"
+                "    if not data:\n"
+                "        return\n"
+                "    n = int(data[0])\n"
+                "    # TODO: Đọc n số tiếp theo và in ra tổng\n"
+                "    print(0)\n\n"
+                "if __name__ == '__main__':\n"
+                "    solve()\n"
+            ),
+            reference_solution=(
+                "import sys\n"
+                "data = sys.stdin.read().split()\n"
+                "if data:\n"
+                "    n = int(data[0])\n"
+                "    print(sum(int(x) for x in data[1:1 + n]))\n"
+                "else:\n"
+                "    print(0)\n"
+            ),
+            standard_test_cases=[
+                {"input_args": {"stdin": "4\n1 2 3 4"}, "expected_output": "10", "edge_description": "Mẫu chuẩn"},
+                {"input_args": {"stdin": "5\n-2 0 5 -3 10"}, "expected_output": "10", "edge_description": "Mẫu có số âm và số 0"},
+                {"input_args": {"stdin": "0\n"}, "expected_output": "0", "hidden": True, "edge_description": "Ẩn: Dãy rỗng N=0"},
+                {"input_args": {"stdin": "1\n-1000000000"}, "expected_output": "-1000000000", "hidden": True, "edge_description": "Ẩn: 1 phần tử âm lớn"},
+            ],
+            edge_case_hints=[
+                "Dãy rỗng N = 0 -> Output: 0",
+                "Dãy toàn số âm: 3\\n-5 -10 -15 -> Output: -30",
+            ],
+            hint_outline={
+                "concept": ["Đọc toàn bộ token từ stdin giúp không bị lỗi khi có khoảng trắng thừa hoặc xuống dòng."],
+                "algorithm": ["Lấy phần tử đầu làm N, cộng N phần tử tiếp theo (dùng kiểu 64-bit trong C++/Java)."],
+                "debug": ["Kiểm tra trường hợp N = 0 hoặc giá trị vượt quá giới hạn int 32-bit."],
             },
         ),
     ]

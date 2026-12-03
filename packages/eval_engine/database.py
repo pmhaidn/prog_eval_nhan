@@ -53,6 +53,7 @@ class ProgrammingTask(Base):
     slug = Column(String(128), unique=True, nullable=False)
     category = Column(String(64), default="Algorithm")
     difficulty = Column(String(32), default="Medium")
+    io_mode = Column(String(16), default="function")       # function | stdio
     function_name = Column(String(64), nullable=False)
     description = Column(Text, nullable=False)
     input_format = Column(Text, nullable=False)

@@ -268,3 +268,123 @@ def run_compiled_tests(
     if language == "java":
         return _run_java(code, function_name, cases, timeout_s)
     return {"status": "COMPILE_ERROR", "message": f"Ngôn ngữ chưa hỗ trợ: {language}"}
+
+
+def _norm_stdout(val: Any) -> str:
+    return "\n".join(line.rstrip() for line in str(val or "").strip().splitlines())
+
+
+def _case_stdin(inp: Any) -> str:
+    if isinstance(inp, dict) and "stdin" in inp:
+        return str(inp["stdin"] or "")
+    if isinstance(inp, str):
+        return inp
+    return json.dumps(inp, ensure_ascii=False)
+
+
+def _static_check_python_stdio(code: str) -> Optional[str]:
+    import ast as _ast
+    try:
+        tree = _ast.parse(code or "")
+    except SyntaxError as e:
+        return f"Lỗi cú pháp Python tại dòng {e.lineno}: {e.msg}"
+    forbidden_mods = {"os", "subprocess", "socket", "shutil", "pathlib", "ctypes", "urllib", "http", "pickle"}
+    forbidden_calls = {"eval", "exec", "compile", "open", "__import__", "breakpoint"}
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in forbidden_mods:
+                    return f"Cảnh báo bảo mật sandbox: không được phép import '{alias.name}'."
+        elif isinstance(node, _ast.ImportFrom) and node.module:
+            if node.module.split(".")[0] in forbidden_mods:
+                return f"Cảnh báo bảo mật sandbox: không được phép import từ '{node.module}'."
+        elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
+            if node.func.id in forbidden_calls:
+                return f"Cảnh báo bảo mật sandbox: không được phép gọi '{node.func.id}()'."
+    return None
+
+
+def run_stdio_tests(
+    code: str,
+    language: str,
+    cases: List[Dict[str, Any]],
+    timeout_s: float = 4.0,
+) -> Dict[str, Any]:
+    """Run competitive-programming style stdin/stdout programs for Python, C++17, or Java."""
+    import sys as _sys
+    lang = (language or "python").lower()
+    if lang == "python":
+        err = _static_check_python_stdio(code)
+        if err:
+            return {"status": "SECURITY_VIOLATION", "message": err}
+    else:
+        err = static_check_compiled(code, lang)
+        if err:
+            return {"status": "SECURITY_VIOLATION", "message": err}
+
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        if lang == "python":
+            src = td_path / "main.py"
+            src.write_text(code or "", encoding="utf-8")
+            cmd = [_sys.executable, "-I", str(src)]
+        elif lang == "cpp":
+            gpp = shutil.which("g++")
+            if not gpp:
+                return {"status": "COMPILE_ERROR", "message": "Trình biên dịch C++ (g++) chưa được cài đặt."}
+            src = td_path / "main.cpp"
+            exe = td_path / "main.out"
+            src.write_text(code or "", encoding="utf-8")
+            comp = subprocess.run([gpp, "-std=c++17", "-O2", str(src), "-o", str(exe)],
+                                  capture_output=True, text=True, timeout=15)
+            if comp.returncode != 0:
+                return {"status": "COMPILE_ERROR", "message": (comp.stderr or comp.stdout or "Lỗi biên dịch C++").strip()[:1200]}
+            cmd = [str(exe)]
+        elif lang == "java":
+            javac, java = shutil.which("javac"), shutil.which("java")
+            if not javac or not java:
+                return {"status": "COMPILE_ERROR", "message": "Trình biên dịch Java (JDK) chưa được cài đặt."}
+            src = td_path / "Main.java"
+            src.write_text(code or "", encoding="utf-8")
+            comp = subprocess.run([javac, str(src)], capture_output=True, text=True, timeout=20, cwd=td)
+            if comp.returncode != 0:
+                return {"status": "COMPILE_ERROR", "message": (comp.stderr or comp.stdout or "Lỗi biên dịch Java").strip()[:1200]}
+            cmd = [java, "-Xmx256m", "-cp", td, "Main"]
+        else:
+            return {"status": "COMPILE_ERROR", "message": f"Ngôn ngữ chưa hỗ trợ: {lang}"}
+
+        out_cases = []
+        total_ms = 0.0
+        wall_start = time.perf_counter()
+        for c in cases:
+            stdin_str = _case_stdin(c.get("input"))
+            t0 = time.perf_counter()
+            try:
+                proc = subprocess.run(cmd, input=stdin_str, capture_output=True, text=True, timeout=timeout_s, cwd=td)
+            except subprocess.TimeoutExpired:
+                return {"status": "TIMEOUT", "message": f"Quá thời gian ({timeout_s}s).", "wall_ms": round((time.perf_counter() - wall_start) * 1000, 2)}
+            dt_ms = round((time.perf_counter() - t0) * 1000, 3)
+            total_ms += dt_ms
+            if proc.returncode != 0:
+                err_txt = (proc.stderr or "Runtime error").strip()[:400]
+                out_cases.append({
+                    "id": c.get("id"), "input": c.get("input"), "expected": c.get("expected"),
+                    "actual": None, "passed": False, "time_ms": dt_ms,
+                    "hidden": bool(c.get("hidden")), "error": {"type": "RuntimeError", "message": err_txt},
+                })
+                continue
+            actual_norm = _norm_stdout(proc.stdout)
+            passed = actual_norm == _norm_stdout(c.get("expected")) if "expected" in c else False
+            out_cases.append({
+                "id": c.get("id"), "input": c.get("input"), "expected": c.get("expected"),
+                "actual": actual_norm, "passed": passed, "time_ms": dt_ms,
+                "hidden": bool(c.get("hidden")), "error": None,
+            })
+
+        return {
+            "status": "OK",
+            "cases": out_cases,
+            "execution_ms": round(total_ms, 2),
+            "wall_ms": round((time.perf_counter() - wall_start) * 1000, 2),
+            "stdout": "",
+        }

@@ -211,6 +211,7 @@ class TaskCreateIn(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     category: str = Field("Thuật toán", max_length=100)
     difficulty: str = Field("Medium", pattern="^(Easy|Medium|Hard)$")
+    io_mode: str = Field("function", pattern="^(function|stdio)$")
     function_name: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     description: str = Field(..., min_length=10, max_length=8000)
     input_format: str = Field("nums: List[int]", max_length=255)
@@ -501,6 +502,22 @@ def admin_list_students(user=Depends(staff_user), db=Depends(get_db)):
 def _multi_boilerplates(t: ProgrammingTask) -> Dict[str, str]:
     fn = t.function_name or "solve"
     inf = (t.input_format or "").lower()
+    if (getattr(t, "io_mode", "function") or "function") == "stdio":
+        cpp_bp = (
+            "#include <iostream>\n#include <vector>\nusing namespace std;\n\n"
+            "int main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n"
+            "    // TODO: Đọc dữ liệu từ cin và in kết quả ra cout\n"
+            "    return 0;\n}\n"
+        )
+        java_bp = (
+            "import java.util.*;\n\n"
+            "public class Main {\n"
+            "    public static void main(String[] args) {\n"
+            "        Scanner sc = new Scanner(System.in);\n"
+            "        // TODO: Đọc dữ liệu từ sc và in kết quả bằng System.out.println\n"
+            "    }\n}\n"
+        )
+        return {"python": t.boilerplate_code, "cpp": cpp_bp, "java": java_bp}
     if fn == "two_sum":
         cpp_bp = (
             "class Solution {\npublic:\n"
@@ -562,6 +579,7 @@ def _task_public(t: ProgrammingTask, full: bool) -> Dict[str, Any]:
     pub = _public_tests(t)
     d = {
         "id": t.id, "title": t.title, "slug": t.slug, "category": t.category, "difficulty": t.difficulty,
+        "io_mode": getattr(t, "io_mode", "function") or "function",
         "function_name": t.function_name, "description": t.description, "input_format": t.input_format,
         "output_format": t.output_format, "constraints": t.constraints, "boilerplate_code": t.boilerplate_code,
         "boilerplates": _multi_boilerplates(t),
@@ -593,7 +611,8 @@ def run_sandbox_tests(req: SandboxRunRequest, user=Depends(current_user), db=Dep
     task = _task_or_404(db, req.task_id)
     edges = _edge_dicts(req.custom_edge_tests)
     exec_res = sandbox.execute_and_test(req.code_snippet, _all_tests(task), edges, task.function_name,
-                                        reference_solution=task.reference_solution, language=req.language)
+                                        reference_solution=task.reference_solution, language=req.language,
+                                        io_mode=getattr(task, "io_mode", "function") or "function")
     exec_res["edge_analysis"] = _edge_analysis(edges, exec_res)
     run = RunLog(student_id=str(user.id), task_id=task.id, code_snapshot=req.code_snippet[:MAX_CODE_CHARS],
                  status="OK" if exec_res.get("success") else exec_res.get("error_type"),
@@ -742,7 +761,8 @@ def submit_and_evaluate(req: SubmissionRequest, user=Depends(current_user), db=D
     edges = _edge_dicts(req.custom_edge_tests)
 
     exec_res = sandbox.execute_and_test(req.code_snippet, _all_tests(task), edges, task.function_name,
-                                        reference_solution=task.reference_solution, language=req.language)
+                                        reference_solution=task.reference_solution, language=req.language,
+                                        io_mode=getattr(task, "io_mode", "function") or "function")
     edge_analysis = _edge_analysis(edges, exec_res)
     edge_count = int(exec_res.get("custom_edge_tests_created", 0))
     success = bool(exec_res.get("success"))
@@ -1122,6 +1142,7 @@ def create_teacher_task(req: TaskCreateIn, user=Depends(staff_user), db=Depends(
         slug=slug,
         category=req.category.strip() or "Thuật toán",
         difficulty=req.difficulty,
+        io_mode=req.io_mode,
         function_name=req.function_name.strip(),
         description=req.description.strip(),
         input_format=req.input_format.strip(),

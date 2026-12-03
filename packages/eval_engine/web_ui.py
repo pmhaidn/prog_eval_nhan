@@ -279,8 +279,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="bg-[#F5F6F8] rounded-xl p-3 border border-[#E4E7EC] mb-3 space-y-2">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2 text-xs">
             <div class="md:col-span-6">
-              <label class="block text-[#5D6575] font-semibold mb-1">Tham số đầu vào (JSON):</label>
-              <input type="text" id="edgeInput" placeholder='{"nums": [], "target": 5}' class="w-full bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 text-[#171B26] font-mono text-xs focus:outline-none focus:border-[#1F2537]">
+              <label class="block text-[#5D6575] font-semibold mb-0.5">Đầu vào (kiểu thi đấu hoặc JSON):</label>
+              <div id="edgeInputHint" class="text-[10.5px] text-[#B4703E] mb-1">Dòng 1: dãy nums (vd: 1 2 3 4 5) • Dòng 2: target (vd: 4)</div>
+              <textarea id="edgeInput" rows="2" placeholder="1 2 3 4 5&#10;4" class="w-full bg-white border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 text-[#171B26] font-mono text-xs focus:outline-none focus:border-[#1F2537]"></textarea>
             </div>
             <div class="md:col-span-3">
               <label class="block text-[#5D6575] font-semibold mb-1">Kết quả mong đợi:</label>
@@ -884,6 +885,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         renderMathSafe(document.getElementById('ideWorkspaceView'));
         editor.setValue((task.boilerplates && task.boilerplates[currentLang]) || task.boilerplate_code);
         currentTask = task;
+        updateEdgeInputHint(task);
         EventBuffer.push('task_open', task.id, {public_tests: task.public_tests_count, hidden_tests: task.hidden_tests_count});
         await flushTelemetry();
         customEdgeTests = []; renderEdgeTestsTable(); taskOpenedAt = Date.now();
@@ -905,12 +907,81 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (currentTask) editor.setValue((currentTask.boilerplates && currentTask.boilerplates[currentLang]) || currentTask.boilerplate_code);
     }
 
+    function updateEdgeInputHint(task) {
+      const hint = document.getElementById('edgeInputHint');
+      const inp = document.getElementById('edgeInput');
+      if (!hint || !inp || !task) return;
+      const inf = (task.input_format || '').toLowerCase();
+      if (task.io_mode === 'stdio') {
+        hint.textContent = 'Chế độ Lập trình Thi đấu (STDIN): nhập nhiều dòng như đề bài (vd: dòng 1 là N, dòng 2 là dãy số).';
+        inp.placeholder = '4\\n1 2 3 4';
+      } else if (!inf.includes('list') && inf.includes('int')) {
+        hint.textContent = 'Nhập 1 số nguyên n (vd: 5) hoặc JSON.';
+        inp.placeholder = '5';
+      } else if (inf.includes('list') && !inf.includes(',')) {
+        hint.textContent = 'Nhập dãy số cách nhau khoảng trắng (vd: -2 1 -3 4, để trống nếu rỗng) hoặc JSON.';
+        inp.placeholder = '-2 1 -3 4';
+      } else {
+        const key2 = inf.includes('k:') ? 'k' : 'target';
+        hint.textContent = `Dòng 1: dãy nums (vd: 1 2 3 4 5, để trống nếu rỗng) • Dòng 2: ${key2} (vd: 4) — hoặc JSON`;
+        inp.placeholder = '1 2 3 4 5\\n4';
+      }
+    }
+
+    function parseIntListLine(line) {
+      const s = (line || '').trim();
+      if (!s || s === '[]' || s.toLowerCase() === 'empty') return [];
+      const cleaned = s.replace(/^\\[|\\]$/g, '').trim();
+      if (!cleaned) return [];
+      const parts = cleaned.split(/[\\s,]+/).filter(Boolean);
+      const nums = parts.map(x => Number(x));
+      if (nums.some(x => !Number.isInteger(x))) throw new Error('Dãy số phải là các số nguyên cách nhau bởi dấu cách.');
+      return nums;
+    }
+
+    function parseEdgeInputText(raw, task) {
+      const t = raw.trim();
+      if (task && task.io_mode === 'stdio') return {stdin: raw.replace(/\\r/g, '')};
+      if (t.startsWith('{')) return JSON.parse(t);
+      const inf = ((task && task.input_format) || '').toLowerCase();
+      const lines = raw.replace(/\\r/g, '').split('\\n');
+      if (!inf.includes('list') && inf.includes('int')) {
+        const n = Number((lines[0] || '').trim());
+        if (!Number.isInteger(n)) throw new Error('Vui lòng nhập 1 số nguyên hợp lệ.');
+        return {n};
+      }
+      if (inf.includes('list') && !inf.includes(',')) {
+        return {nums: parseIntListLine(lines[0] || '')};
+      }
+      const key2 = inf.includes('k:') ? 'k' : 'target';
+      if (lines.length < 2 || lines[1].trim() === '') {
+        throw new Error(`Cần 2 dòng: Dòng 1 là dãy nums (có thể để trống), Dòng 2 là ${key2}.`);
+      }
+      const nums = parseIntListLine(lines[0]);
+      const v2 = Number(lines[1].trim());
+      if (!Number.isInteger(v2)) throw new Error(`Dòng 2 (${key2}) phải là số nguyên.`);
+      const obj = {nums};
+      obj[key2] = v2;
+      return obj;
+    }
+
     function addCustomEdgeTest() {
-      const inVal = document.getElementById('edgeInput').value.trim(), expVal = document.getElementById('edgeExpected').value.trim(), descVal = document.getElementById('edgeDesc').value.trim();
-      if (!inVal || !expVal) { alert('Vui lòng nhập cả tham số đầu vào và kết quả mong đợi!'); return; }
+      const rawIn = document.getElementById('edgeInput').value;
+      const inVal = rawIn.trim(), expVal = document.getElementById('edgeExpected').value.trim(), descVal = document.getElementById('edgeDesc').value.trim();
+      if ((!inVal && !(currentTask && (currentTask.input_format || '').toLowerCase().includes('list') && rawIn.includes('\\n'))) || !expVal) {
+        alert('Vui lòng nhập cả dữ liệu đầu vào và kết quả mong đợi!'); return;
+      }
       let parsedIn, parsedExp;
-      try { parsedIn = JSON.parse(inVal); } catch (e) { parsedIn = inVal; }
-      try { parsedExp = JSON.parse(expVal); } catch (e) { parsedExp = expVal; }
+      try {
+        parsedIn = parseEdgeInputText(rawIn, currentTask);
+      } catch (e) {
+        alert('Định dạng đầu vào chưa hợp lệ: ' + (e.message || e)); return;
+      }
+      if (currentTask && currentTask.io_mode === 'stdio') {
+        parsedExp = expVal;
+      } else {
+        try { parsedExp = JSON.parse(expVal); } catch (e) { parsedExp = expVal; }
+      }
       customEdgeTests.push({input_args: parsedIn, expected_output: parsedExp, edge_description: (descVal || 'Trường hợp biên tùy chỉnh').slice(0, 300)});
       if (currentTask) EventBuffer.push('edge_test_added', currentTask.id, {count: customEdgeTests.length});
       document.getElementById('edgeInput').value = ''; document.getElementById('edgeExpected').value = ''; document.getElementById('edgeDesc').value = '';
@@ -1379,8 +1450,12 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
               <option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option>
             </select>
           </div>
-          <div class="grid md:grid-cols-3 gap-2">
-            <input id="ntFn" placeholder="Tên hàm Python/C++/Java (vd: solve)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+          <div class="grid md:grid-cols-4 gap-2">
+            <input id="ntFn" placeholder="Tên hàm (vd: solve hoặc main)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+            <select id="ntIoMode" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              <option value="function" selected>Chế độ Hàm (Function)</option>
+              <option value="stdio">Thi đấu (STDIN/STDOUT)</option>
+            </select>
             <input id="ntIn" placeholder="Đầu vào (vd: nums: List[int])" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
             <input id="ntOut" placeholder="Đầu ra (vd: int)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
           </div>
@@ -1696,6 +1771,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
         title: document.getElementById('ntTitle').value.trim(),
         category: document.getElementById('ntCat').value.trim() || 'Thuật toán',
         difficulty: document.getElementById('ntDiff').value,
+        io_mode: document.getElementById('ntIoMode') ? document.getElementById('ntIoMode').value : 'function',
         function_name: document.getElementById('ntFn').value.trim(),
         input_format: document.getElementById('ntIn').value.trim() || 'nums: List[int]',
         output_format: document.getElementById('ntOut').value.trim() || 'int',
