@@ -21,6 +21,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
@@ -202,8 +203,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-[#171B26] flex items-center gap-1.5">
-              <i class="fa-brands fa-python text-[#1F2537] text-base"></i> Python 3.11 Web IDE
+              <i class="fa-solid fa-code text-[#1F2537] text-sm"></i> Python 3.11 Web IDE
             </span>
+            <select id="langSelect" onchange="changeLanguage(this.value)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2 py-0.5 text-[11px] font-semibold text-[#171B26]">
+              <option value="python">Python 3.11</option>
+              <option value="cpp">C++ (C++17)</option>
+              <option value="java">Java (JDK 17)</option>
+            </select>
             <span class="text-[11px] text-[#5D6575] bg-[#F5F6F8] border border-[#E4E7EC] px-2 py-0.5 rounded-md">Tự gõ: <strong id="selfEditRatio">—</strong></span>
             <span id="tracingStatusBadge" class="hidden text-[11px] bg-[#E6F4EC] text-[#1E7B52] px-2 py-0.5 rounded-md font-bold">
               <i class="fa-solid fa-certificate"></i> Tracing Đạt
@@ -834,7 +840,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const hintsUl = document.getElementById('edgeHintsList'); hintsUl.innerHTML = '';
         (task.edge_case_hints || []).forEach(h => { const li = document.createElement('li'); li.innerHTML = formatInlineRich(h).replaceAll('-&gt;', '→'); hintsUl.appendChild(li); });
         renderMathSafe(document.getElementById('ideWorkspaceView'));
-        editor.setValue(task.boilerplate_code);
+        editor.setValue((task.boilerplates && task.boilerplates[currentLang]) || task.boilerplate_code);
         currentTask = task;
         EventBuffer.push('task_open', task.id, {public_tests: task.public_tests_count, hidden_tests: task.hidden_tests_count});
         await flushTelemetry();
@@ -843,7 +849,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         showRatio(null); syncTelemetryWithServer();
       } catch (e) { console.error(e); }
     }
-    function resetBoilerplate() { if (currentTask) editor.setValue(currentTask.boilerplate_code); }
+    let currentLang = 'python';
+    function changeLanguage(lang) {
+      currentLang = lang || 'python';
+      const modes = {python: 'python', cpp: 'text/x-c++src', java: 'text/x-java'};
+      if (editor) editor.setOption('mode', modes[currentLang] || 'python');
+      if (currentTask) {
+        const bp = (currentTask.boilerplates && currentTask.boilerplates[currentLang]) || currentTask.boilerplate_code;
+        editor.setValue(bp);
+      }
+    }
+    function resetBoilerplate() {
+      if (currentTask) editor.setValue((currentTask.boilerplates && currentTask.boilerplates[currentLang]) || currentTask.boilerplate_code);
+    }
 
     function addCustomEdgeTest() {
       const inVal = document.getElementById('edgeInput').value.trim(), expVal = document.getElementById('edgeExpected').value.trim(), descVal = document.getElementById('edgeDesc').value.trim();
@@ -893,7 +911,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('resultsCard').classList.remove('hidden');
       await flushTelemetry();
       try {
-        const res = await api('/api/sandbox/run-tests', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), custom_edge_tests: customEdgeTests}});
+        const res = await api('/api/sandbox/run-tests', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), language: currentLang, custom_edge_tests: customEdgeTests}});
         const data = await res.json();
         if (!res.ok) { alert(typeof data.detail === 'string' ? data.detail : 'Dữ liệu không hợp lệ'); return; }
         renderResults(data);
@@ -907,7 +925,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!currentTask) return;
       await flushTelemetry();
       try {
-        const res = await api('/api/sandbox/submit', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), custom_edge_tests: customEdgeTests}});
+        const res = await api('/api/sandbox/submit', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), language: currentLang, custom_edge_tests: customEdgeTests}});
         const data = await res.json();
         if (!res.ok) { alert(typeof data.detail === 'string' ? data.detail : 'Dữ liệu không hợp lệ'); return; }
         renderResults(data.execution); showRatio(data.student_self_edit_ratio);

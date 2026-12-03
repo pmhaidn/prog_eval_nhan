@@ -22,6 +22,7 @@ import json
 from typing import Dict, Any, List, Optional
 
 from packages.common import safe_sandbox
+from .multi_lang_sandbox import run_compiled_tests, static_check_compiled
 
 
 class CodeSandboxSecurityError(Exception):
@@ -116,14 +117,21 @@ class ProgrammingCodeSandbox:
         custom_edge_tests: Optional[List[Dict[str, Any]]] = None,
         function_name: Optional[str] = None,
         reference_solution: Optional[str] = None,
+        language: str = "python",
     ) -> Dict[str, Any]:
         custom_edge_tests = list(custom_edge_tests or [])
         standard_tests = list(standard_tests or [])
+        lang = (language or "python").lower()
 
-        sec_err = self.analyze_ast_security(student_code or "")
-        if sec_err:
-            etype = "SyntaxError" if sec_err.startswith("Lỗi cú pháp") else "SecurityViolation"
-            return self._failure(etype, sec_err, standard_tests, len(custom_edge_tests))
+        if lang == "python":
+            sec_err = self.analyze_ast_security(student_code or "")
+            if sec_err:
+                etype = "SyntaxError" if sec_err.startswith("Lỗi cú pháp") else "SecurityViolation"
+                return self._failure(etype, sec_err, standard_tests, len(custom_edge_tests))
+        else:
+            sec_err = static_check_compiled(student_code or "", lang)
+            if sec_err:
+                return self._failure("SecurityViolation", sec_err, standard_tests, len(custom_edge_tests))
 
         # ---- validate the student's edge tests against the reference solution
         public_keys = {canonical_json(_tc_input(t)) for t in standard_tests if not t.get("hidden")}
@@ -160,8 +168,12 @@ class ProgrammingCodeSandbox:
                 c["expected"] = edge_meta[i]["oracle"]
             cases.append(c)
 
-        res = safe_sandbox.run_function_tests(student_code, function_name or "", cases,
-                                              timeout_s=self.timeout_seconds)
+        if lang == "python":
+            res = safe_sandbox.run_function_tests(student_code, function_name or "", cases,
+                                                  timeout_s=self.timeout_seconds)
+        else:
+            res = run_compiled_tests(student_code, lang, function_name or "", cases,
+                                     timeout_s=max(self.timeout_seconds, 4.0))
         status = res.get("status")
         if status != "OK":
             msg = res.get("message") or "Lỗi thực thi."

@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core curl \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core curl g++ default-jdk-headless \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

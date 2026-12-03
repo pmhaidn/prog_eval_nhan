@@ -144,6 +144,7 @@ class EdgeTestCaseItem(BaseModel):
 class SandboxRunRequest(BaseModel):
     task_id: str = Field(..., max_length=64)
     code_snippet: str = Field(..., max_length=MAX_CODE_CHARS)
+    language: str = Field("python", pattern="^(python|cpp|java)$")
     custom_edge_tests: Optional[List[EdgeTestCaseItem]] = Field(default_factory=list, max_length=MAX_EDGE_TESTS)
 
 
@@ -172,6 +173,7 @@ class SubmissionRequest(BaseModel):
     pasted_snippets ...) are no longer part of the schema and are ignored if sent."""
     task_id: str = Field(..., max_length=64)
     code_snippet: str = Field(..., max_length=MAX_CODE_CHARS)
+    language: str = Field("python", pattern="^(python|cpp|java)$")
     custom_edge_tests: Optional[List[EdgeTestCaseItem]] = Field(default_factory=list, max_length=MAX_EDGE_TESTS)
     student_request_type: Optional[str] = Field("tu_lam_bai", max_length=32)
 
@@ -479,6 +481,37 @@ def admin_list_students(user=Depends(staff_user), db=Depends(get_db)):
 # Tasks & sandbox
 # ------------------------------------------------------------------------------
 
+def _multi_boilerplates(t: ProgrammingTask) -> Dict[str, str]:
+    fn = t.function_name or "solve"
+    if fn == "two_sum":
+        cpp_bp = (
+            "class Solution {\npublic:\n"
+            "    vector<int> two_sum(vector<int>& nums, int target) {\n"
+            "        // TODO: Cài đặt thuật toán bằng unordered_map O(N)\n"
+            "        return {};\n    }\n};\n"
+        )
+        java_bp = (
+            "class Solution {\n"
+            "    public int[] two_sum(int[] nums, int target) {\n"
+            "        // TODO: Cài đặt thuật toán bằng HashMap O(N)\n"
+            "        return new int[]{};\n    }\n}\n"
+        )
+    else:
+        cpp_bp = (
+            f"class Solution {{\npublic:\n"
+            f"    int {fn}(vector<int>& nums, int target) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return -1;\n    }}\n}};\n"
+        )
+        java_bp = (
+            f"class Solution {{\n"
+            f"    public int {fn}(int[] nums, int target) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return -1;\n    }}\n}}\n"
+        )
+    return {"python": t.boilerplate_code, "cpp": cpp_bp, "java": java_bp}
+
+
 def _task_public(t: ProgrammingTask, full: bool) -> Dict[str, Any]:
     all_tests = _all_tests(t)
     pub = _public_tests(t)
@@ -486,6 +519,7 @@ def _task_public(t: ProgrammingTask, full: bool) -> Dict[str, Any]:
         "id": t.id, "title": t.title, "slug": t.slug, "category": t.category, "difficulty": t.difficulty,
         "function_name": t.function_name, "description": t.description, "input_format": t.input_format,
         "output_format": t.output_format, "constraints": t.constraints, "boilerplate_code": t.boilerplate_code,
+        "boilerplates": _multi_boilerplates(t),
         "standard_tests_count": len(all_tests), "public_tests_count": len(pub),
         "hidden_tests_count": len(all_tests) - len(pub), "edge_case_hints": _loads(t.edge_case_hints, []),
         "min_custom_edge_tests": PedagogicalRuleGuard.min_edge_tests(),
@@ -514,7 +548,7 @@ def run_sandbox_tests(req: SandboxRunRequest, user=Depends(current_user), db=Dep
     task = _task_or_404(db, req.task_id)
     edges = _edge_dicts(req.custom_edge_tests)
     exec_res = sandbox.execute_and_test(req.code_snippet, _all_tests(task), edges, task.function_name,
-                                        reference_solution=task.reference_solution)
+                                        reference_solution=task.reference_solution, language=req.language)
     exec_res["edge_analysis"] = _edge_analysis(edges, exec_res)
     run = RunLog(student_id=str(user.id), task_id=task.id, code_snapshot=req.code_snippet[:MAX_CODE_CHARS],
                  status="OK" if exec_res.get("success") else exec_res.get("error_type"),
@@ -663,7 +697,7 @@ def submit_and_evaluate(req: SubmissionRequest, user=Depends(current_user), db=D
     edges = _edge_dicts(req.custom_edge_tests)
 
     exec_res = sandbox.execute_and_test(req.code_snippet, _all_tests(task), edges, task.function_name,
-                                        reference_solution=task.reference_solution)
+                                        reference_solution=task.reference_solution, language=req.language)
     edge_analysis = _edge_analysis(edges, exec_res)
     edge_count = int(exec_res.get("custom_edge_tests_created", 0))
     success = bool(exec_res.get("success"))
@@ -726,7 +760,7 @@ def submit_and_evaluate(req: SubmissionRequest, user=Depends(current_user), db=D
 
     sub_record = Submission(
         student_id=str(user.id), student_name=(u.full_name if u else str(user.id)), task_id=task.id,
-        task_title=task.title, code_snippet=req.code_snippet, language="python", status=submission_status,
+        task_title=task.title, code_snippet=req.code_snippet, language=req.language, status=submission_status,
         attempt_number=attempt_number,
         course_id=enr.course_id if enr else None, study_group=enr.study_group if enr else None,
         experiment_round=enr.experiment_round if enr else None,
