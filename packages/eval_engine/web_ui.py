@@ -1279,6 +1279,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       <button onclick="switchTeacherView('care')" data-view="care" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-heart-pulse w-4"></i> Sổ Quan tâm (Care)</button>
       <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Nghiên cứu &amp; Lớp học</div>
       <button onclick="switchTeacherView('class')" data-view="class" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-users-rectangle w-4"></i> Báo cáo Lớp TN/ĐC</button>
+      <button onclick="switchTeacherView('tasks')" data-view="tasks" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-book-open w-4"></i> Quản lý Bài tập</button>
       <button onclick="switchTeacherView('admin')" data-view="admin" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-sliders w-4"></i> Tài khoản, Kappa &amp; Xuất</button>
     </aside>
 
@@ -1387,6 +1388,64 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       </section>
 
       <!-- VIEW 4: ADMIN, KAPPA & EXPORTS -->
+      <section id="view-tasks" class="hidden space-y-5">
+        <div class="card p-5 text-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-book-open text-[#1F2537]"></i> Danh sách Bài toán Lập trình</h2>
+            <button onclick="loadTeacherTasks()" class="btn-soft px-3 py-1">Làm mới</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="text-[#5D6575] border-b border-[#E4E7EC]">
+                  <th class="py-2 pr-3">Tên bài toán / Mã</th>
+                  <th class="py-2 pr-3">Chủ đề &amp; Độ khó</th>
+                  <th class="py-2 pr-3">Chế độ I/O</th>
+                  <th class="py-2 pr-3">Test (Công khai/Ẩn)</th>
+                  <th class="py-2 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="teacherTasksBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="taskFormCard" class="card p-5 text-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 id="ntFormHeading" class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-code-branch text-[#B4703E]"></i> Thêm Bài toán Mới</h2>
+            <button id="ntCancelEditBtn" onclick="resetTaskForm()" class="hidden btn-soft px-3 py-1">Hủy chỉnh sửa</button>
+          </div>
+          <input type="hidden" id="ntEditId" value="">
+          <div class="grid md:grid-cols-4 gap-2">
+            <input id="ntTitle" placeholder="Tên bài toán (vd: Tìm số lớn nhất)" class="md:col-span-2 bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            <input id="ntCat" placeholder="Chủ đề (vd: Mảng &amp; Chuỗi)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            <select id="ntDiff" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              <option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div class="grid md:grid-cols-4 gap-2">
+            <input id="ntFn" placeholder="Tên hàm (vd: solve hoặc main)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+            <select id="ntIoMode" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              <option value="function" selected>Chế độ Hàm (Function)</option>
+              <option value="stdio">Thi đấu (STDIN/STDOUT)</option>
+            </select>
+            <input id="ntIn" placeholder="Đầu vào (vd: nums: List[int])" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+            <input id="ntOut" placeholder="Đầu ra (vd: int)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+          </div>
+          <textarea id="ntDesc" rows="4" placeholder="Mô tả đề bài (hỗ trợ Markdown &amp; mô tả Dữ liệu vào theo dòng)..." class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"></textarea>
+          <input id="ntConstraints" placeholder="Ràng buộc (vd: 1 <= N <= 10^5)" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+          <div class="grid md:grid-cols-2 gap-2">
+            <textarea id="ntBoiler" rows="4" placeholder="Mã mẫu Python (def solve(nums): ...)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+            <textarea id="ntRef" rows="4" placeholder="Lời giải mẫu Python (dùng kiểm định test biên)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+          </div>
+          <textarea id="ntTests" rows="3" placeholder='JSON test chuẩn (>=2 test), vd: [{"input_args":{"nums":[1,3,2]},"expected_output":3,"hidden":false},{"input_args":{"nums":[-5,-1]},"expected_output":-1,"hidden":true}]' class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+          <div class="flex items-center justify-between">
+            <span id="ntMsg" class="text-[#1E7B52] font-semibold"></span>
+            <button id="ntSubmitBtn" onclick="saveTeacherTask()" class="btn-primary px-4 py-1.5">Thêm bài toán</button>
+          </div>
+        </div>
+      </section>
+
       <section id="view-admin" class="hidden space-y-5">
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
@@ -1439,36 +1498,6 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
             </div>
           </div>
           <div id="studyEnrollmentsBox" class="overflow-x-auto"></div>
-        </div>
-
-        <div class="card p-5 text-xs space-y-3">
-          <h2 class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-code-branch text-[#1F2537]"></i> Ngân hàng Bài toán Lập trình (Tạo Bài mới)</h2>
-          <div class="grid md:grid-cols-4 gap-2">
-            <input id="ntTitle" placeholder="Tên bài toán (vd: Tìm số lớn nhất)" class="md:col-span-2 bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
-            <input id="ntCat" placeholder="Chủ đề (vd: Mảng &amp; Chuỗi)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
-            <select id="ntDiff" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
-              <option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option>
-            </select>
-          </div>
-          <div class="grid md:grid-cols-4 gap-2">
-            <input id="ntFn" placeholder="Tên hàm (vd: solve hoặc main)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
-            <select id="ntIoMode" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
-              <option value="function" selected>Chế độ Hàm (Function)</option>
-              <option value="stdio">Thi đấu (STDIN/STDOUT)</option>
-            </select>
-            <input id="ntIn" placeholder="Đầu vào (vd: nums: List[int])" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
-            <input id="ntOut" placeholder="Đầu ra (vd: int)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
-          </div>
-          <textarea id="ntDesc" rows="2" placeholder="Mô tả đề bài và ràng buộc sư phạm..." class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"></textarea>
-          <div class="grid md:grid-cols-2 gap-2">
-            <textarea id="ntBoiler" rows="3" placeholder="Mã mẫu Python (def solve(nums): ...)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
-            <textarea id="ntRef" rows="3" placeholder="Lời giải mẫu Python (dùng kiểm định test biên)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
-          </div>
-          <textarea id="ntTests" rows="2" placeholder='JSON test chuẩn (>=2 test), vd: [{"input_args":{"nums":[1,3,2]},"expected_output":3,"hidden":false},{"input_args":{"nums":[-5,-1]},"expected_output":-1,"hidden":true}]' class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
-          <div class="flex items-center justify-between">
-            <span id="ntMsg" class="text-[#1E7B52] font-semibold"></span>
-            <button onclick="createTeacherTask()" class="btn-primary px-3.5 py-1.5">Thêm bài toán</button>
-          </div>
         </div>
 
         <div class="card p-5 text-xs">
@@ -1546,10 +1575,11 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
     (function(){ try { if (localStorage.getItem('pe_tch_sb_collapsed') === '1') document.getElementById('teacherSidebar').classList.add('sidebar-collapsed'); } catch(e) {} })();
 
     function switchTeacherView(view) {
-      ['hitl', 'care', 'class', 'admin'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== view));
+      ['hitl', 'care', 'class', 'tasks', 'admin'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== view));
       document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
       if (view === 'care') loadCareBoard();
       if (view === 'class') loadClassReport();
+      if (view === 'tasks') loadTeacherTasks();
       if (view === 'admin') { loadAgreement(); loadStudyCourses(); }
     }
 
@@ -1762,11 +1792,66 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       if (r.ok) { loadQueue(); loadAgreement(); openDetail(currentDetail.id); }
     }
 
-    async function createTeacherTask(){
+    let teacherTasksCache = [];
+    async function loadTeacherTasks(){
+      const r = await api('/api/teacher/tasks');
+      if (!r.ok) return;
+      teacherTasksCache = await r.json();
+      const tb = document.getElementById('teacherTasksBody');
+      if (!tb) return;
+      tb.innerHTML = teacherTasksCache.map((t, idx) => {
+        const tests = t.standard_test_cases || [];
+        const pubN = tests.filter(x => !x.hidden).length;
+        const hidN = tests.length - pubN;
+        const modeBadge = t.io_mode === 'stdio' ? 'bg-[#FBF4EE] text-[#B4703E]' : 'bg-[#F1F3F7] text-[#1F2537]';
+        return `<tr class="border-b border-[#EFF1F4]">
+          <td class="py-2 pr-3"><div class="font-bold text-[#171B26]">${esc(t.title)}</div><div class="text-[10.5px] font-mono text-[#5D6575]">${esc(t.id)} • ${esc(t.function_name)}()</div></td>
+          <td class="py-2 pr-3"><div>${esc(t.category)}</div><div class="text-[10.5px] text-[#9A5A06] font-semibold">${esc(t.difficulty)}</div></td>
+          <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold ${modeBadge}">${t.io_mode === 'stdio' ? 'STDIN/STDOUT' : 'Function'}</span></td>
+          <td class="py-2 pr-3 font-mono">${pubN} / ${hidN}</td>
+          <td class="py-2 text-right whitespace-nowrap space-x-1">
+            <button onclick="editTeacherTask(${idx})" class="btn-soft px-2.5 py-1 text-[11px]">Sửa</button>
+            <button onclick="deleteTeacherTask('${esc(t.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#D0372D] bg-[#FDEDEC] border border-[#F8CECB]">Xóa</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="py-3 text-center text-[#5D6575]">Chưa có bài toán nào.</td></tr>';
+    }
+    function editTeacherTask(idx){
+      const t = teacherTasksCache[idx];
+      if (!t) return;
+      document.getElementById('ntEditId').value = t.id;
+      document.getElementById('ntTitle').value = t.title || '';
+      document.getElementById('ntCat').value = t.category || '';
+      document.getElementById('ntDiff').value = t.difficulty || 'Medium';
+      document.getElementById('ntFn').value = t.function_name || '';
+      document.getElementById('ntIoMode').value = t.io_mode || 'function';
+      document.getElementById('ntIn').value = t.input_format || '';
+      document.getElementById('ntOut').value = t.output_format || '';
+      document.getElementById('ntDesc').value = t.description || '';
+      document.getElementById('ntConstraints').value = t.constraints || '';
+      document.getElementById('ntBoiler').value = t.boilerplate_code || '';
+      document.getElementById('ntRef').value = t.reference_solution || '';
+      document.getElementById('ntTests').value = JSON.stringify(t.standard_test_cases || [], null, 2);
+      document.getElementById('ntFormHeading').innerHTML = '<i class="fa-solid fa-pen-to-square text-[#B4703E]"></i> Chỉnh sửa Bài toán: ' + esc(t.id);
+      document.getElementById('ntSubmitBtn').textContent = 'Lưu thay đổi';
+      document.getElementById('ntCancelEditBtn').classList.remove('hidden');
+      document.getElementById('ntMsg').textContent = '';
+      document.getElementById('taskFormCard').scrollIntoView({behavior: 'smooth'});
+    }
+    function resetTaskForm(){
+      ['ntEditId','ntTitle','ntCat','ntFn','ntIn','ntOut','ntDesc','ntConstraints','ntBoiler','ntRef','ntTests'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      document.getElementById('ntDiff').value = 'Medium';
+      document.getElementById('ntIoMode').value = 'function';
+      document.getElementById('ntFormHeading').innerHTML = '<i class="fa-solid fa-code-branch text-[#B4703E]"></i> Thêm Bài toán Mới';
+      document.getElementById('ntSubmitBtn').textContent = 'Thêm bài toán';
+      document.getElementById('ntCancelEditBtn').classList.add('hidden');
+    }
+    async function saveTeacherTask(){
       const msg = document.getElementById('ntMsg');
       let tests = [];
       try { tests = JSON.parse(document.getElementById('ntTests').value || '[]'); }
       catch(e) { msg.textContent = 'JSON test chuẩn không hợp lệ'; return; }
+      const editId = document.getElementById('ntEditId').value.trim();
       const body = {
         title: document.getElementById('ntTitle').value.trim(),
         category: document.getElementById('ntCat').value.trim() || 'Thuật toán',
@@ -1775,14 +1860,24 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
         function_name: document.getElementById('ntFn').value.trim(),
         input_format: document.getElementById('ntIn').value.trim() || 'nums: List[int]',
         output_format: document.getElementById('ntOut').value.trim() || 'int',
+        constraints: document.getElementById('ntConstraints') ? document.getElementById('ntConstraints').value.trim() : '',
         description: document.getElementById('ntDesc').value.trim(),
         boilerplate_code: document.getElementById('ntBoiler').value,
         reference_solution: document.getElementById('ntRef').value,
         standard_test_cases: tests,
       };
-      const r = await api('/api/teacher/tasks', {method:'POST', body});
+      const url = editId ? ('/api/teacher/tasks/' + encodeURIComponent(editId)) : '/api/teacher/tasks';
+      const r = await api(url, {method: editId ? 'PUT' : 'POST', body});
       const d = await r.json();
-      msg.textContent = r.ok ? ('✓ Đã thêm bài toán: ' + d.id) : ('Lỗi: ' + (typeof d.detail === 'string' ? d.detail : 'kiểm tra lại dữ liệu'));
+      msg.textContent = r.ok ? (editId ? '✓ Đã cập nhật bài toán.' : ('✓ Đã thêm bài toán: ' + d.id)) : ('Lỗi: ' + (typeof d.detail === 'string' ? d.detail : 'kiểm tra lại dữ liệu'));
+      if (r.ok) { resetTaskForm(); loadTeacherTasks(); }
+    }
+    async function deleteTeacherTask(tid){
+      if (!confirm('Xóa bài toán ' + tid + '?')) return;
+      const r = await api('/api/teacher/tasks/' + encodeURIComponent(tid), {method: 'DELETE'});
+      const d = await r.json();
+      if (!r.ok) { alert(typeof d.detail === 'string' ? d.detail : 'Không thể xóa bài toán'); return; }
+      loadTeacherTasks();
     }
 
     async function loadStudyCourses(){

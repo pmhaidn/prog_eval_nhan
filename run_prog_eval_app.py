@@ -1132,6 +1132,27 @@ def add_teacher_care_note(req: CareNoteRequest, user=Depends(staff_user), db=Dep
     }
 
 
+@app.get("/api/teacher/tasks")
+def list_teacher_tasks(user=Depends(staff_user), db=Depends(get_db)):
+    tasks = db.query(ProgrammingTask).order_by(ProgrammingTask.created_at).all()
+    return [{
+        "id": t.id,
+        "title": t.title,
+        "category": t.category,
+        "difficulty": t.difficulty,
+        "io_mode": getattr(t, "io_mode", "function") or "function",
+        "function_name": t.function_name,
+        "description": t.description,
+        "input_format": t.input_format,
+        "output_format": t.output_format,
+        "constraints": t.constraints,
+        "boilerplate_code": t.boilerplate_code,
+        "reference_solution": t.reference_solution or "",
+        "standard_test_cases": _loads(t.standard_test_cases, []),
+        "edge_case_hints": _loads(t.edge_case_hints, []),
+    } for t in tasks]
+
+
 @app.post("/api/teacher/tasks")
 def create_teacher_task(req: TaskCreateIn, user=Depends(staff_user), db=Depends(get_db)):
     tid = f"TASK_CUSTOM_{uuid.uuid4().hex[:8].upper()}"
@@ -1158,6 +1179,39 @@ def create_teacher_task(req: TaskCreateIn, user=Depends(staff_user), db=Depends(
     db.commit()
     audit(db, RM, user.id, "TASK_CREATE", "task", task.id, after={"title": task.title, "function_name": task.function_name})
     return {"success": True, "id": task.id, "title": task.title}
+
+
+@app.put("/api/teacher/tasks/{task_id}")
+def update_teacher_task(task_id: str, req: TaskCreateIn, user=Depends(staff_user), db=Depends(get_db)):
+    task = _task_or_404(db, task_id)
+    task.title = req.title.strip()
+    task.category = req.category.strip() or "Thuật toán"
+    task.difficulty = req.difficulty
+    task.io_mode = req.io_mode
+    task.function_name = req.function_name.strip()
+    task.description = req.description.strip()
+    task.input_format = req.input_format.strip()
+    task.output_format = req.output_format.strip()
+    task.constraints = req.constraints.strip()
+    task.boilerplate_code = req.boilerplate_code
+    task.reference_solution = req.reference_solution
+    task.standard_test_cases = json.dumps(req.standard_test_cases, ensure_ascii=False)
+    task.edge_case_hints = json.dumps(req.edge_case_hints or [], ensure_ascii=False)
+    db.commit()
+    audit(db, RM, user.id, "TASK_UPDATE", "task", task.id, after={"title": task.title, "io_mode": task.io_mode})
+    return {"success": True, "id": task.id, "title": task.title}
+
+
+@app.delete("/api/teacher/tasks/{task_id}")
+def delete_teacher_task(task_id: str, user=Depends(staff_user), db=Depends(get_db)):
+    task = _task_or_404(db, task_id)
+    sub_count = db.query(Submission).filter(Submission.task_id == task.id).count()
+    if sub_count > 0:
+        raise HTTPException(409, f"Không thể xóa vì đã có {sub_count} lượt nộp bài cho bài toán này.")
+    db.delete(task)
+    db.commit()
+    audit(db, RM, user.id, "TASK_DELETE", "task", task_id)
+    return {"success": True, "id": task_id}
 
 
 @app.get("/api/teacher/export-checkins.csv")

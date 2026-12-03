@@ -68,6 +68,19 @@ class TestProblemBankAndTaskCreate(unittest.TestCase):
         self.assertEqual(run_res.status_code, 200)
         self.assertEqual(run_res.json()["test_cases_passed_ratio"], 1.0)
 
+        list_res = self.c.get("/api/teacher/tasks", headers=h_gv)
+        self.assertEqual(list_res.status_code, 200)
+        self.assertTrue(any(t["id"] == tid for t in list_res.json()))
+
+        upd_payload = {**payload, "title": "Tìm phần tử lớn nhất (đã sửa)", "difficulty": "Medium"}
+        upd_res = self.c.put(f"/api/teacher/tasks/{tid}", headers=h_gv, json=upd_payload)
+        self.assertEqual(upd_res.status_code, 200)
+
+        del_res = self.c.delete(f"/api/teacher/tasks/{tid}", headers=h_gv)
+        self.assertEqual(del_res.status_code, 200)
+        after_del = self.c.get("/api/teacher/tasks", headers=h_gv).json()
+        self.assertFalse(any(t["id"] == tid for t in after_del))
+
 
 if __name__ == "__main__":
     unittest.main()
