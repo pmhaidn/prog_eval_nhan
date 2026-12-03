@@ -53,19 +53,32 @@ def login_page(title: str, subtitle: str = "") -> str:
     from html import escape
     return f"""<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Đăng nhập · {escape(title)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <style>
-body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f1f5f9;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#0f172a}}
-form{{background:#fff;padding:32px;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,.08);width:100%;max-width:380px}}
-h1{{font-size:20px;margin:0 0 4px}} p{{margin:0 0 20px;color:#64748b;font-size:14px}}
-label{{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}}
-input{{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}}
-button{{margin-top:20px;width:100%;padding:11px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;font-weight:600;cursor:pointer}}
-#err{{color:#b91c1c;font-size:13px;margin-top:12px;min-height:18px}}
+:root{{--primary:#1F2537;--primary-600:#181D2C;--copper:#B4703E;--copper-50:#FBF4EE;--ink:#171B26;--muted:#5D6575;--line:#E4E7EC;--bg:#F5F6F8;--card:#FFFFFF;}}
+*{{box-sizing:border-box}}
+body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}}
+.card{{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 12px rgba(16,24,40,.06),0 16px 32px -8px rgba(16,24,40,.08);width:100%;max-width:410px;overflow:hidden}}
+.brand-bar{{height:4px;background:linear-gradient(90deg,var(--primary) 0%,var(--copper) 100%)}}
+form{{padding:30px 32px 28px}}
+.eyebrow{{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--copper-50);color:var(--copper);font-size:11.5px;font-weight:700;letter-spacing:.02em;margin-bottom:10px}}
+h1{{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 6px;color:var(--ink)}}
+p{{margin:0 0 22px;color:var(--muted);font-size:13.5px;line-height:1.5}}
+label{{display:block;font-size:13px;font-weight:600;color:var(--ink);margin:14px 0 6px}}
+input{{width:100%;padding:10px 13px;border:1.5px solid var(--line);border-radius:10px;font-size:14.5px;font-family:inherit;color:var(--ink);background:#fff;transition:border-color .15s,box-shadow .15s}}
+input:focus{{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(31,37,55,.12)}}
+button{{margin-top:22px;width:100%;height:44px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:14.5px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .15s,transform .1s}}
+button:hover{{background:var(--primary-600)}}
+button:active{{transform:scale(.99)}}
+#err{{color:#D0372D;font-size:13px;margin-top:12px;min-height:18px;font-weight:500}}
 </style></head><body>
-<form id="f"><h1>{escape(title)}</h1><p>{escape(subtitle)}</p>
-<label for="u">Tên đăng nhập / Mã sinh viên</label><input id="u" autocomplete="username" required>
-<label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required>
-<button type="submit">Đăng nhập</button><div id="err" role="alert"></div></form>
+<div class="card"><div class="brand-bar"></div>
+<form id="f"><span class="eyebrow">HỆ THỐNG NGHIÊN CỨU &amp; ĐÀO TẠO</span><h1>{escape(title)}</h1><p>{escape(subtitle)}</p>
+<label for="u">Tên đăng nhập / Mã sinh viên</label><input id="u" autocomplete="username" placeholder="Nhập tài khoản của bạn" required>
+<label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+<button type="submit">Đăng nhập</button><div id="err" role="alert"></div></form></div>
 <script>
 document.getElementById('f').onsubmit = async e => {{
   e.preventDefault(); const err = document.getElementById('err'); err.textContent = '';
