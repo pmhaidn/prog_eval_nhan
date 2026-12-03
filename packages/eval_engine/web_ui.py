@@ -771,11 +771,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       let s = esc(raw || '');
       s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-[#171B26]">$1</strong>');
       s = s.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#F1F3F7] text-[#1F2537] font-mono text-[12px] font-medium">$1</code>');
-      s = s.replace(/\bO\(([^)]+)\)/g, '\\(O($1)\\)');
+      s = s.replace(/\\bO\\(([^)]+)\\)/g, '\\\\(O($1)\\\\)');
       return s;
     }
     function formatRichText(raw) {
-      const lines = String(raw || '').split('\n');
+      const lines = String(raw || '').split('\\n');
       let html = '', inList = false;
       for (const line of lines) {
         const t = line.trim();
@@ -795,7 +795,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         let p = part.trim();
         if (!p) return '';
         if (/[<>^]|<=|>=/.test(p) && !/[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(p)) {
-          p = '\\(' + p.replace(/&lt;=/g, '\\le ').replace(/&gt;=/g, '\\ge ').replace(/&lt;/g, '<').replace(/&gt;/g, '>') + '\\)';
+          p = '\\\\(' + p.replace(/&lt;=/g, '\\\\le ').replace(/&gt;=/g, '\\\\ge ').replace(/&lt;/g, '<').replace(/&gt;/g, '>') + '\\\\)';
         }
         return '<span class="inline-block mr-3">' + p + '</span>';
       }).join('');
@@ -803,7 +803,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     function renderMathSafe(el) {
       if (el && typeof renderMathInElement === 'function') {
         renderMathInElement(el, {
-          delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\(', right: '\\)', display: false}, {left: '$', right: '$', display: false}],
+          delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\\\(', right: '\\\\)', display: false}, {left: '$', right: '$', display: false}],
           throwOnError: false
         });
       }
