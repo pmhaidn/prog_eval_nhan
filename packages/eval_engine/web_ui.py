@@ -83,6 +83,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <!-- Right Controls -->
     <div class="flex items-center gap-2.5">
+      <div class="hidden md:flex items-center gap-1 bg-[#F5F6F8] p-1 rounded-xl border border-[#E4E7EC]">
+        <button type="button" onclick="switchHomeView('home')" data-home="home" class="tab-pill active"><i class="fa-solid fa-house mr-1"></i>Tổng quan</button>
+        <button type="button" onclick="switchHomeView('ide')" data-home="ide" class="tab-pill"><i class="fa-solid fa-code mr-1"></i>Web IDE</button>
+      </div>
       <button id="aiAssistantBtn" onclick="openAiAssistantModal()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FBF4EE] text-[#93562C] border border-[#EBD5C3] hover:bg-[#F5E6D8] transition flex items-center gap-1.5">
         <i class="fa-solid fa-robot"></i> Hỏi AI Socratic
       </button>
@@ -99,8 +103,51 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </header>
 
-  <!-- Main IDE Workspace -->
-  <main class="flex-1 grid grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
+  <!-- STUDENT OVERVIEW DASHBOARD (Default Home View) -->
+  <section id="studentHomeView" class="flex-1 p-5 max-w-[1400px] w-full mx-auto space-y-5">
+    <div class="card p-6 flex flex-wrap items-center justify-between gap-4 bg-white">
+      <div>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF4EE] text-[#B4703E] border border-[#EBD5C3]">KHÔNG GIAN HỌC TẬP &amp; THỰC NGHIỆM</span>
+        <h2 class="text-xl font-bold text-[#171B26] mt-2">Xin chào, <span id="homeWelcomeName">bạn</span></h2>
+        <p class="text-xs text-[#5D6575] mt-1">Chọn một bài toán bên dưới để mở trình soạn thảo Python 3.11, thiết kế test biên và nhận phản hồi từ hệ thống.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="switchHomeView('ide')" class="btn-primary px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-code"></i> Vào Web IDE Thực hành</button>
+        <button onclick="switchHomeView('ide'); switchIdeTab('survey');" class="btn-soft px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-[#B4703E]"></i> Phiếu Khảo sát T0–T2</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Lượt đã nộp</span><p id="homeStatSubs" class="text-2xl font-bold text-[#171B26] mt-1">0</p></div>
+      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Điểm hành vi (30 ngày)</span><p id="homeStatBh" class="text-2xl font-bold text-[#1E7B52] mt-1">—</p></div>
+      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Kỹ năng đã luyện</span><p id="homeStatSkills" class="text-2xl font-bold text-[#1F2537] mt-1">0</p></div>
+      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Ôn tập đến hạn</span><p id="homeStatDue" class="text-2xl font-bold text-[#9A5A06] mt-1">0</p></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#171B26]">Danh sách Bài toán Lập trình</h3>
+          <span class="text-xs text-[#5D6575]">Chuẩn PROG-COMP-AI-SPTH-2026</span>
+        </div>
+        <div id="homeTasksGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="lg:col-span-4 space-y-4">
+        <div class="card p-5 space-y-2.5">
+          <h3 class="text-sm font-bold text-[#171B26]">Gợi ý Tiếp theo</h3>
+          <div id="homeRecommendedBox" class="text-xs text-[#5D6575]">Đang tải gợi ý...</div>
+        </div>
+        <div class="card p-5 space-y-2.5">
+          <h3 class="text-sm font-bold text-[#171B26]">Lịch sử Nộp bài Gần đây</h3>
+          <div id="homeRecentSubs" class="space-y-2 text-xs text-[#5D6575]">Chưa có lượt nộp bài nào.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main IDE Workspace (Hidden until user opens IDE or /ide) -->
+  <main id="ideWorkspaceView" class="hidden flex-1 grid grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
 
     <!-- LEFT COLUMN: Problem, Skills, Survey, Profile (5 cols) -->
     <div class="col-span-12 lg:col-span-5 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto pr-0.5">
@@ -484,6 +531,64 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     let taskOpenedAt = Date.now(), currentChallenge = null, pendingEdit = null;
     let lastSubmissionId = null, selectedMood = null, selectedDiff = null, currentSurveyAnswers = {};
 
+    function switchHomeView(view) {
+      const isIde = view === 'ide';
+      document.getElementById('studentHomeView').classList.toggle('hidden', isIde);
+      document.getElementById('ideWorkspaceView').classList.toggle('hidden', !isIde);
+      document.querySelectorAll('[data-home]').forEach(b => b.classList.toggle('active', b.dataset.home === view));
+      if (isIde && editor) setTimeout(() => editor.refresh(), 50);
+    }
+
+    async function loadHomeDashboard(tasks) {
+      document.getElementById('homeWelcomeName').textContent = (me && (me.full_name || me.username)) || 'bạn';
+      const grid = document.getElementById('homeTasksGrid'); grid.innerHTML = '';
+      (tasks || []).forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'p-4 rounded-xl bg-[#F5F6F8] border border-[#E4E7EC] flex flex-col justify-between gap-3';
+        div.innerHTML = `<div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-[#E4E7EC] text-[#1F2537]">${esc(t.category || 'Algorithm')}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFF4E0] text-[#9A5A06]">${esc(t.difficulty || 'Medium')}</span>
+          </div>
+          <div class="font-bold text-sm text-[#171B26]">${esc(t.title)}</div>
+        </div>
+        <button class="btn-primary px-3 py-2 text-xs w-full open-task-btn"><i class="fa-solid fa-play mr-1.5"></i>Mở trong Web IDE</button>`;
+        div.querySelector('.open-task-btn').onclick = () => {
+          document.getElementById('taskSelect').value = t.id;
+          loadTask(t.id);
+          switchHomeView('ide');
+        };
+        grid.appendChild(div);
+      });
+      try {
+        const [bhRes, skRes, subRes] = await Promise.all([
+          api('/api/student/my-behavior'), api('/api/student/skills'), api('/api/submissions/' + encodeURIComponent(me.id))
+        ]);
+        const bh = await bhRes.json(), sk = await skRes.json(), subs = await subRes.json();
+        document.getElementById('homeStatSubs').textContent = Array.isArray(subs) ? subs.length : 0;
+        document.getElementById('homeStatBh').textContent = bh.average_score !== null && bh.average_score !== undefined ? (bh.average_score + '/100') : '—';
+        document.getElementById('homeStatSkills').textContent = (sk.skills || []).length;
+        document.getElementById('homeStatDue').textContent = sk.due_reviews_count || 0;
+        const rec = document.getElementById('homeRecommendedBox');
+        if (sk.recommended_task) {
+          rec.innerHTML = `<div class="p-3 rounded-xl bg-[#FBF4EE] border border-[#EBD5C3]">
+            <div class="font-bold text-[#93562C] mb-1">${esc(sk.recommended_task.title)}</div>
+            <div class="text-[11px] text-[#5D6575] mb-2">${esc(sk.recommended_task.category || '')} • ${esc(sk.recommended_task.difficulty || '')}</div>
+            <button onclick="document.getElementById('taskSelect').value='${esc(sk.recommended_task.id)}'; loadTask('${esc(sk.recommended_task.id)}'); switchHomeView('ide');" class="btn-primary px-3 py-1.5 text-xs">Làm bài này</button>
+          </div>`;
+        } else {
+          rec.textContent = 'Hoàn thành bài đầu tiên để hệ thống gợi ý lộ trình phù hợp.';
+        }
+        const recSubs = document.getElementById('homeRecentSubs');
+        if (Array.isArray(subs) && subs.length) {
+          recSubs.innerHTML = subs.slice(0, 5).map(s => `<div class="p-2.5 rounded-lg bg-[#F5F6F8] border border-[#E4E7EC] flex items-center justify-between">
+            <span class="font-medium text-[#171B26] truncate max-w-[180px]">${esc(s.task_title)}</span>
+            <span class="font-mono font-bold text-[11px] ${s.test_cases_passed_ratio >= 1 ? 'text-[#1E7B52]' : 'text-[#9A5A06]'}">${Math.round((s.test_cases_passed_ratio||0)*100)}%</span>
+          </div>`).join('');
+        }
+      } catch(e) {}
+    }
+
     function switchIdeTab(name) {
       ['problem', 'skills', 'survey', 'profile'].forEach(t => {
         document.getElementById('ideTab-' + t).classList.toggle('hidden', t !== name);
@@ -607,6 +712,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('studentId').textContent = me.username;
       if (me.is_staff) document.getElementById('teacherLink').classList.remove('hidden');
       if (!me.is_staff) ensureConsent();
+      if (location.pathname === '/ide') switchHomeView('ide');
       setInterval(updateDebugTimer, 1000);
       setInterval(syncTelemetryWithServer, 15000);
       fetchTasks();
@@ -665,6 +771,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const tasks = await (await api('/api/tasks')).json();
         const select = document.getElementById('taskSelect'); select.innerHTML = '';
         tasks.forEach(t => { const opt = document.createElement('option'); opt.value = t.id; opt.textContent = t.title; select.appendChild(opt); });
+        loadHomeDashboard(tasks);
         if (tasks.length > 0) loadTask(tasks[0].id);
       } catch (e) { console.error(e); }
     }
