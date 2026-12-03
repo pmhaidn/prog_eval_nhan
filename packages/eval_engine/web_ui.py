@@ -53,13 +53,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); transition: all .15s; text-align: left; cursor: pointer; }
     .nav-item:hover { background: var(--primary-50); color: var(--ink); }
     .nav-item.active { background: var(--primary); color: #fff; }
+    .sidebar-collapsed { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- Top Navbar -->
   <header class="bg-white border-b border-[#E4E7EC] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 sticky top-0 z-40">
-    <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <button type="button" onclick="toggleStudentSidebar()" title="Đóng / mở menu" class="w-9 h-9 rounded-lg border border-[#E4E7EC] bg-[#F5F6F8] hover:bg-[#DFE3EB] text-[#1F2537] flex items-center justify-center flex-shrink-0 transition cursor-pointer">
+        <i class="fa-solid fa-bars text-sm"></i>
+      </button>
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1F2537] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm flex-shrink-0">
         <i class="fa-solid fa-code"></i>
       </div>
@@ -109,7 +113,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <!-- APP SHELL: LEFT SIDEBAR + MAIN WORKSPACE (adapt-learning style) -->
   <div class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
-    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar flex-shrink-0">
+    <aside id="studentSidebar" class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar flex-shrink-0">
       <div class="hidden lg:block px-3 py-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Học tập</div>
       <button type="button" onclick="switchStudentMenu('home')" data-menu="home" class="nav-item active whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-house w-4"></i> Tổng quan</button>
       <button type="button" onclick="switchStudentMenu('ide')" data-menu="ide" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-code w-4"></i> Thực hành Web IDE</button>
@@ -542,6 +546,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     let editor, currentTask = null, customEdgeTests = [], me = null, adaptationEnabled = true;
     let taskOpenedAt = Date.now(), currentChallenge = null, pendingEdit = null;
     let lastSubmissionId = null, selectedMood = null, selectedDiff = null, currentSurveyAnswers = {};
+
+    function toggleStudentSidebar() {
+      const sb = document.getElementById('studentSidebar');
+      const collapsed = sb.classList.toggle('sidebar-collapsed');
+      try { localStorage.setItem('pe_stu_sb_collapsed', collapsed ? '1' : '0'); } catch(e) {}
+      if (editor) setTimeout(() => editor.refresh(), 50);
+    }
+    (function(){ try { if (localStorage.getItem('pe_stu_sb_collapsed') === '1') document.getElementById('studentSidebar').classList.add('sidebar-collapsed'); } catch(e) {} })();
 
     function switchStudentMenu(view) {
       const map = {home: 'studentHomeView', ide: 'ideWorkspaceView', skills: 'studentSkillsView', survey: 'studentSurveyView', profile: 'studentProfileView'};
@@ -1122,13 +1134,17 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
     .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); transition: all .15s; text-align: left; cursor: pointer; }
     .nav-item:hover { background: var(--primary-50); color: var(--ink); }
     .nav-item.active { background: var(--primary); color: #fff; }
+    .sidebar-collapsed { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Topbar -->
-  <header class="bg-white border-b border-[#E4E7EC] px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-[#1F2537] text-white flex items-center justify-center text-base">
+  <header class="bg-white border-b border-[#E4E7EC] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+    <div class="flex items-center gap-2.5 sm:gap-3">
+      <button type="button" onclick="toggleTeacherSidebar()" title="Đóng / mở menu" class="w-9 h-9 rounded-lg border border-[#E4E7EC] bg-[#F5F6F8] hover:bg-[#DFE3EB] text-[#1F2537] flex items-center justify-center flex-shrink-0 transition cursor-pointer">
+        <i class="fa-solid fa-bars text-sm"></i>
+      </button>
+      <div class="w-9 h-9 rounded-xl bg-[#1F2537] text-white flex items-center justify-center text-base flex-shrink-0">
         <i class="fa-solid fa-chalkboard-user"></i>
       </div>
       <div>
@@ -1150,7 +1166,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
 
   <!-- App Shell: Left Sidebar + Main Content -->
   <div class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
-    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto flex-shrink-0">
+    <aside id="teacherSidebar" class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-2.5 sm:p-3.5 flex lg:flex-col gap-1.5 overflow-x-auto flex-shrink-0">
       <div class="hidden lg:block px-3 py-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Giám sát &amp; Thẩm định</div>
       <button onclick="switchTeacherView('hitl')" data-view="hitl" class="nav-item active whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-user-check w-4"></i> Hàng chờ HITL &amp; Log</button>
       <button onclick="switchTeacherView('care')" data-view="care" class="nav-item whitespace-nowrap w-auto lg:w-full"><i class="fa-solid fa-heart-pulse w-4"></i> Sổ Quan tâm (Care)</button>
@@ -1334,6 +1350,13 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
     let currentDetail = null, careTargetStudentId = null;
     function pct(v){ return (v === null || v === undefined) ? '—' : Math.round(v * 100) + '%'; }
     function groupLabel(g){ return g === 'CONTROL' ? 'ĐC' : (g === 'EXPERIMENTAL' ? 'TN' : '—'); }
+
+    function toggleTeacherSidebar() {
+      const sb = document.getElementById('teacherSidebar');
+      const collapsed = sb.classList.toggle('sidebar-collapsed');
+      try { localStorage.setItem('pe_tch_sb_collapsed', collapsed ? '1' : '0'); } catch(e) {}
+    }
+    (function(){ try { if (localStorage.getItem('pe_tch_sb_collapsed') === '1') document.getElementById('teacherSidebar').classList.add('sidebar-collapsed'); } catch(e) {} })();
 
     function switchTeacherView(view) {
       ['hitl', 'care', 'class', 'admin'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== view));
