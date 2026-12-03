@@ -66,7 +66,7 @@ class TestProgEvalSystem(unittest.TestCase):
     def test_01_web_ide_pages_and_tasks(self):
         res_ide = self.client.get("/", headers=self.h1)
         self.assertEqual(res_ide.status_code, 200)
-        for text in ("Python 3.11 Web IDE", "prog_eval_agent", "PROG-COMP-AI-SPTH-2026", "Bộ Test Biên Tự Tạo"):
+        for text in ("Web IDE Đa Ngôn Ngữ", "prog_eval_agent", "PROG-COMP-AI-SPTH-2026", "Bộ Test Biên Tự Tạo"):
             self.assertIn(text, res_ide.text)
         self.assertNotIn("SPTH_SV_2026_01", res_ide.text)  # no hard-coded student id
         self.assertIn("function esc(", res_ide.text)

@@ -131,7 +131,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div>
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF4EE] text-[#B4703E] border border-[#EBD5C3]">KHÔNG GIAN HỌC TẬP &amp; THỰC NGHIỆM</span>
             <h2 class="text-xl font-bold text-[#171B26] mt-2">Xin chào, <span id="homeWelcomeName">bạn</span></h2>
-            <p class="text-xs text-[#5D6575] mt-1">Chọn một bài toán bên dưới để mở trình soạn thảo Python 3.11, thiết kế test biên và nhận phản hồi từ hệ thống.</p>
+            <p class="text-xs text-[#5D6575] mt-1">Chọn một bài toán bên dưới để mở trình soạn thảo đa ngôn ngữ (Python / C++ / Java), thiết kế test biên và nhận phản hồi từ hệ thống.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="switchStudentMenu('ide')" class="btn-primary px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-code"></i> Vào Web IDE Thực hành</button>
@@ -212,7 +212,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-[#171B26] flex items-center gap-1.5">
-              <i class="fa-solid fa-code text-[#1F2537] text-sm"></i> Python 3.11 Web IDE
+              <i class="fa-solid fa-code text-[#1F2537] text-sm"></i> Web IDE Đa Ngôn Ngữ
             </span>
             <select id="langSelect" onchange="changeLanguage(this.value)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2 py-0.5 text-[11px] font-semibold text-[#171B26]">
               <option value="python">Python 3.11</option>
