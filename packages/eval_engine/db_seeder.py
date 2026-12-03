@@ -89,15 +89,20 @@ def _tasks():
             difficulty="Medium",
             function_name="search",
             description=(
-                "Cho một mảng số nguyên `nums` ban đầu được sắp xếp tăng dần với các giá trị phân biệt. "
-                "Mảng này bị xoay tại một điểm chốt k không xác định (ví dụ `[0,1,2,4,5,6,7]` có thể bị xoay thành `[4,5,6,7,0,1,2]`). "
-                "Cho trước số nguyên `target`. Hãy viết hàm `search(nums, target)` trả về chỉ số (index) của `target` trong mảng. "
-                "Nếu không tồn tại, trả về -1.\n\n"
+                "Cho một dãy số nguyên `nums` ban đầu được sắp xếp tăng dần với các giá trị phân biệt, "
+                "sau đó bị xoay tại một điểm chốt k không xác định (ví dụ dãy `0 1 2 4 5 6 7` có thể xoay thành `4 5 6 7 0 1 2`). "
+                "Hãy cài đặt hàm `search(nums, target)` trả về chỉ số (index, đánh số từ 0) của `target` trong dãy; nếu không tồn tại, trả về `-1`.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Dòng 1: Dãy số nguyên `nums` (các phần tử cách nhau bởi dấu cách; để trống nếu mảng rỗng).\n"
+                "- Dòng 2: Số nguyên `target` cần tìm.\n\n"
+                "**Ví dụ:**\n"
+                "- Input:\n```\n4 5 6 7 0 1 2\n0\n```\n"
+                "- Output: `4`\n\n"
                 "**Ràng buộc Sư phạm:**\n"
                 "- Độ phức tạp thời gian mong đợi: O(log N).\n"
-                "- Bắt buộc sinh viên tự thiết kế tối thiểu 02 Test Case Biên (Edge Cases) bao phủ các tình huống đặc biệt."
+                "- Bắt buộc tự thiết kế tối thiểu 02 Test Case Biên (Edge Cases)."
             ),
-            input_format="nums: List[int], target: int",
+            input_format="nums: List[int], target: int — Dòng 1: dãy nums; Dòng 2: target",
             output_format="int (chỉ số của target hoặc -1)",
             constraints="0 <= len(nums) <= 5000; -10^4 <= nums[i] <= 10^4; các giá trị trong nums là duy nhất.",
             boilerplate_code=_T1_BOILERPLATE,
@@ -120,11 +125,10 @@ def _tasks():
                  "edge_description": "Ẩn: Kiểm thử hiệu năng O(log N) với N = 5000"},
             ],
             edge_case_hints=[
-                "Kiểm tra trường hợp mảng rỗng: nums = [], target = 5 -> Expected: -1",
-                "Kiểm tra mảng chỉ có 1 phần tử trùng target: nums = [5], target = 5 -> Expected: 0",
-                "Kiểm tra với các giá trị số âm: nums = [3, 4, -5, -2, -1], target = -2 -> Expected: 3",
-                "Kiểm tra trường hợp mảng không bị xoay (vẫn tăng dần bình thường): nums = [1, 2, 3, 4, 5], target = 4 -> Expected: 3",
-                "Kiểm tra phần tử biên đầu và cuối: nums = [5, 1, 2, 3, 4], target = 5 -> Expected: 0",
+                "Mảng rỗng — Dòng 1: (trống) | Dòng 2: 5 → Output: -1",
+                "Mảng 1 phần tử trùng target — Dòng 1: 5 | Dòng 2: 5 → Output: 0",
+                "Giá trị âm — Dòng 1: 3 4 -5 -2 -1 | Dòng 2: -2 → Output: 3",
+                "Mảng không bị xoay — Dòng 1: 1 2 3 4 5 | Dòng 2: 4 → Output: 3",
             ],
             hint_outline={
                 "concept": [
@@ -154,11 +158,19 @@ def _tasks():
             difficulty="Easy",
             function_name="two_sum",
             description=(
-                "Cho mảng số nguyên `nums` và một số nguyên `target`. "
-                "Hãy tìm hai chỉ số `[i, j]` sao cho `nums[i] + nums[j] == target` và `i != j`.\n"
-                "Mỗi đầu vào đảm bảo có đúng một lời giải duy nhất và không được dùng một phần tử hai lần."
+                "Cho dãy số nguyên `nums` và một số nguyên `target`. "
+                "Hãy tìm hai chỉ số `[i, j]` (`i != j`) sao cho `nums[i] + nums[j] == target`. "
+                "Mỗi đầu vào đảm bảo có đúng một lời giải duy nhất.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Dòng 1: Dãy số nguyên `nums` cách nhau bởi dấu cách.\n"
+                "- Dòng 2: Số nguyên `target`.\n\n"
+                "**Ví dụ:**\n"
+                "- Input:\n```\n2 7 11 15\n9\n```\n"
+                "- Output: `[0, 1]`\n\n"
+                "**Ràng buộc Sư phạm:**\n"
+                "- Độ phức tạp thời gian mong đợi: O(N) bằng Hash Map."
             ),
-            input_format="nums: List[int], target: int",
+            input_format="nums: List[int], target: int — Dòng 1: dãy nums; Dòng 2: target",
             output_format="List[int] chứa 2 chỉ số [index1, index2]",
             constraints="2 <= len(nums) <= 10^4; -10^9 <= nums[i] <= 10^9; -10^9 <= target <= 10^9",
             boilerplate_code=_T2_BOILERPLATE,
@@ -177,9 +189,9 @@ def _tasks():
                  "edge_description": "Ẩn: Kiểm thử hiệu năng O(N) với N = 3000"},
             ],
             edge_case_hints=[
-                "Thử với số âm: nums = [-3, 4, 3, 90], target = 0 -> Expected: [0, 2]",
-                "Thử với mảng chỉ có đúng 2 phần tử: nums = [1, 5], target = 6 -> Expected: [0, 1]",
-                "Thử với giá trị cực trị âm và dương: nums = [-1000000, 1000000], target = 0 -> Expected: [0, 1]",
+                "Có số âm — Dòng 1: -3 4 3 90 | Dòng 2: 0 → Output: [0, 2]",
+                "Đúng 2 phần tử — Dòng 1: 1 5 | Dòng 2: 6 → Output: [0, 1]",
+                "Cực trị âm/dương — Dòng 1: -1000000 1000000 | Dòng 2: 0 → Output: [0, 1]",
             ],
             hint_outline={
                 "concept": [
@@ -208,13 +220,18 @@ def _tasks():
             difficulty="Easy",
             function_name="climb_stairs",
             description=(
-                "Một cầu thang có `n` bậc. Mỗi bước bạn có thể leo `1` hoặc `2` bậc.\n"
-                "Hãy viết hàm `climb_stairs(n)` trả về tổng số cách khác nhau để leo lên tới đỉnh cầu thang.\n\n"
+                "Một cầu thang có `n` bậc. Mỗi bước bạn có thể leo `1` hoặc `2` bậc. "
+                "Hãy tính tổng số cách khác nhau để leo lên tới đỉnh cầu thang.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Một dòng duy nhất chứa số nguyên dương `n`.\n\n"
+                "**Ví dụ:**\n"
+                "- Input: `3`\n"
+                "- Output: `3`\n\n"
                 "**Ràng buộc Sư phạm:**\n"
-                "- Độ phức tạp thời gian mong đợi: O(N), không gian O(1).\n"
+                "- Độ phức tạp thời gian mong đợi: O(N), bộ nhớ O(1).\n"
                 "- Thiết kế tối thiểu 02 Test Case Biên (ví dụ n = 1, n = 2, n lớn)."
             ),
-            input_format="n: int",
+            input_format="n: int — 1 dòng chứa số nguyên n",
             output_format="int (số cách leo cầu thang)",
             constraints="1 <= n <= 45",
             boilerplate_code=(
@@ -240,9 +257,9 @@ def _tasks():
                  "time_budget_ms": 5.0, "edge_description": "Ẩn: Kiểm thử O(N) với n=30 (tránh đệ quy thô)"},
             ],
             edge_case_hints=[
-                "Kiểm tra trường hợp nhỏ nhất: n = 1 -> Expected: 1",
-                "Kiểm tra n = 5 -> Expected: 8",
-                "Kiểm tra n = 20 -> Expected: 10946",
+                "Biên nhỏ nhất — Input: 1 → Output: 1",
+                "Input: 5 → Output: 8",
+                "Giá trị lớn — Input: 20 → Output: 10946",
             ],
             hint_outline={
                 "concept": ["Để đứng ở bậc thứ i, bước ngay trước đó bạn có thể xuất phát từ những bậc nào?"],
@@ -258,12 +275,17 @@ def _tasks():
             difficulty="Medium",
             function_name="max_subarray",
             description=(
-                "Cho mảng số nguyên `nums` (có thể chứa số âm). Hãy tìm một mảng con liên tiếp (chứa ít nhất 1 phần tử) "
+                "Cho dãy số nguyên `nums` (có thể chứa số âm). Hãy tìm một đoạn con liên tiếp (chứa ít nhất 1 phần tử) "
                 "có tổng lớn nhất và trả về tổng đó.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Một dòng duy nhất chứa dãy số nguyên `nums` cách nhau bởi dấu cách.\n\n"
+                "**Ví dụ:**\n"
+                "- Input: `-2 1 -3 4 -1 2 1 -5 4`\n"
+                "- Output: `6` (tương ứng đoạn `4 -1 2 1`)\n\n"
                 "**Ràng buộc Sư phạm:**\n"
                 "- Độ phức tạp thời gian mong đợi: O(N) bằng thuật toán Kadane."
             ),
-            input_format="nums: List[int]",
+            input_format="nums: List[int] — 1 dòng chứa dãy số nguyên",
             output_format="int (tổng lớn nhất)",
             constraints="1 <= len(nums) <= 10^4; -10^4 <= nums[i] <= 10^4",
             boilerplate_code=(
@@ -293,8 +315,8 @@ def _tasks():
                  "edge_description": "Ẩn: Kiểm thử hiệu năng O(N) với N = 3000"},
             ],
             edge_case_hints=[
-                "Mảng toàn số âm: nums = [-5, -2, -9] -> Expected: -2",
-                "Mảng chỉ có 1 phần tử âm: nums = [-7] -> Expected: -7",
+                "Toàn số âm — Input: -5 -2 -9 → Output: -2",
+                "1 phần tử âm — Input: -7 → Output: -7",
             ],
             hint_outline={
                 "concept": ["Tại vị trí i, tổng mảng con kết thúc tại i nên nối tiếp trước đó hay bắt đầu lại từ nums[i]?"],
@@ -310,10 +332,15 @@ def _tasks():
             difficulty="Medium",
             function_name="house_robber",
             description=(
-                "Cho mảng số nguyên không âm `nums` biểu diễn giá trị tại mỗi ô. "
-                "Bạn không thể chọn hai phần tử đứng kề nhau. Hãy tính tổng giá trị lớn nhất có thể chọn được."
+                "Cho dãy số nguyên không âm `nums` biểu diễn giá trị tại mỗi ô. "
+                "Bạn không thể chọn hai phần tử đứng kề nhau. Hãy tính tổng giá trị lớn nhất có thể chọn được.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Một dòng duy nhất chứa dãy số nguyên không âm `nums` cách nhau bởi dấu cách.\n\n"
+                "**Ví dụ:**\n"
+                "- Input: `2 7 9 3 1`\n"
+                "- Output: `12` (chọn `2 + 9 + 1`)"
             ),
-            input_format="nums: List[int]",
+            input_format="nums: List[int] — 1 dòng chứa dãy số nguyên",
             output_format="int (tổng lớn nhất)",
             constraints="1 <= len(nums) <= 10^4; 0 <= nums[i] <= 10^4",
             boilerplate_code=(
@@ -335,8 +362,8 @@ def _tasks():
                 {"input_args": {"nums": [2, 1, 1, 2]}, "expected_output": 4, "hidden": True, "edge_description": "Ẩn: Chọn hai đầu mút"},
             ],
             edge_case_hints=[
-                "Mảng 1 phần tử: nums = [10] -> Expected: 10",
-                "Mảng toàn 0: nums = [0, 0, 0] -> Expected: 0",
+                "1 phần tử — Input: 10 → Output: 10",
+                "Toàn số 0 — Input: 0 0 0 → Output: 0",
             ],
             hint_outline={
                 "concept": ["Tại vị trí i, bạn có 2 lựa chọn: bỏ qua i (giữ dp[i-1]) hoặc chọn i (cộng dp[i-2] + nums[i])."],
@@ -352,12 +379,18 @@ def _tasks():
             difficulty="Medium",
             function_name="subarray_sum",
             description=(
-                "Cho mảng số nguyên `nums` (có thể chứa số âm và số 0) và số nguyên `k`. "
-                "Hãy đếm tổng số mảng con liên tiếp trong `nums` có tổng các phần tử đúng bằng `k`.\n\n"
+                "Cho dãy số nguyên `nums` (có thể chứa số âm và số 0) và số nguyên `k`. "
+                "Hãy đếm tổng số đoạn con liên tiếp trong `nums` có tổng các phần tử đúng bằng `k`.\n\n"
+                "**Dữ liệu vào (khi nhập Test Biên):**\n"
+                "- Dòng 1: Dãy số nguyên `nums` cách nhau bởi dấu cách.\n"
+                "- Dòng 2: Số nguyên `k`.\n\n"
+                "**Ví dụ:**\n"
+                "- Input:\n```\n1 2 3\n3\n```\n"
+                "- Output: `2` (các đoạn `[1, 2]` và `[3]`)\n\n"
                 "**Ràng buộc Sư phạm:**\n"
                 "- Độ phức tạp thời gian mong đợi: O(N) dùng Prefix Sum + Hash Map."
             ),
-            input_format="nums: List[int], k: int",
+            input_format="nums: List[int], k: int — Dòng 1: dãy nums; Dòng 2: k",
             output_format="int (số lượng mảng con)",
             constraints="1 <= len(nums) <= 10^4; -1000 <= nums[i] <= 1000",
             boilerplate_code=(
@@ -382,8 +415,8 @@ def _tasks():
                 {"input_args": {"nums": [0, 0, 0], "k": 0}, "expected_output": 6, "hidden": True, "edge_description": "Ẩn: Toàn số 0"},
             ],
             edge_case_hints=[
-                "Mảng có số âm: nums = [-1, -1, 1], k = 0 -> Expected: 1",
-                "Mảng có 1 phần tử bằng k: nums = [5], k = 5 -> Expected: 1",
+                "Có số âm — Dòng 1: -1 -1 1 | Dòng 2: 0 → Output: 1",
+                "1 phần tử bằng k — Dòng 1: 5 | Dòng 2: 5 → Output: 1",
             ],
             hint_outline={
                 "concept": ["Nếu tổng tiền tố tại j là S[j] và tại i là S[i], khi nào đoạn (i..j] có tổng bằng k?"],
