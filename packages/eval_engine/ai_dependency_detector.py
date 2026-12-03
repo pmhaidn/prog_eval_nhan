@@ -147,6 +147,30 @@ class AIDependencyDetector:
         return min(1.0, max(0.0, round(max_sim, 3)))
 
     @classmethod
+    def extract_code_segments(cls, text: str) -> List[str]:
+        """Fenced code blocks of an LLM response plus the whole response."""
+        if not text:
+            return []
+        blocks = re.findall(r"```(?:[a-zA-Z0-9_+-]*)\n?(.*?)```", text, flags=re.S)
+        return [b for b in blocks if b.strip()] + [text]
+
+    @classmethod
+    def max_similarity_to_responses(cls, student_code: str, responses: List[str]) -> float:
+        """ai_prompt_copy_paste_similarity (server-side): max difflib ratio between the normalised
+        submitted code and any LLM response (or code block in it) this student received for the task."""
+        student_norm = cls.normalize_code_for_comparison(student_code)
+        if not student_norm:
+            return 0.0
+        best = 0.0
+        for resp in responses or []:
+            for seg in cls.extract_code_segments(resp or ""):
+                cand = cls.normalize_code_for_comparison(seg)
+                if not cand:
+                    continue
+                best = max(best, difflib.SequenceMatcher(None, student_norm, cand).ratio())
+        return min(1.0, max(0.0, round(best, 3)))
+
+    @classmethod
     def detect_affective_state(
         cls,
         debug_duration_sec: float,

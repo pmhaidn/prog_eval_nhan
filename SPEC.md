@@ -50,5 +50,5 @@ Xây dựng nền tảng đánh giá toàn diện **năng lực lập trình tro
 | `task-1794859757833` | Kiểm thử Tích hợp Tenant `prog_eval_agent` trên Core | `completed` (100%) |
 | `task-1794859760140` | Phát triển Web App Đánh giá Lập trình & Sandbox Test/Edge Case | `completed` (100%) |
 | `task-1794859763195` | Tích hợp Bộ Phát hiện Phụ thuộc AI & Thử thách Code Tracing | `completed` (100%) |
-| `task-1794859766378` | Xây dựng Cổng Giảng viên HITL, Xuất SPSS & Báo cáo PDF A4 | `todo` |
+| `task-1794859766378` | Xây dựng Cổng Giảng viên HITL, Xuất SPSS & Báo cáo PDF A4 | `completed` (Phase 1: thẩm định rubric người chấm chính/độc lập, kappa, xuất ẩn danh + codebook, PDF Unicode) |
 | `task-1794859769065` | Triển khai Thực nghiệm Sư phạm SV Sư phạm Tin học & Bàn giao | `todo` |

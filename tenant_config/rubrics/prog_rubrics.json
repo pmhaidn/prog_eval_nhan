@@ -1,0 +1,146 @@
+{
+  "framework_id": "PROG-COMP-AI-SPTH-2026",
+  "framework_name": "Khung Năng lực Lập trình trong Bối cảnh AI cho Sinh viên Sư phạm Tin học",
+  "version": "1.0",
+  "target_audience": "Sinh viên ngành Sư phạm Tin học (Pre-service Computer Science Teachers)",
+  "author": "NCS Nguyễn Trọng Nhân",
+  "scoring": {
+    "scale": [1.0, 4.0],
+    "level_cutoffs": {"level_2_developing": 1.75, "level_3_proficient": 2.5, "level_4_expert": 3.25},
+    "overall_tiers": [{"tier": "EXPERT", "min_mean": 3.5}, {"tier": "PROFICIENT", "min_mean": 2.8}, {"tier": "DEVELOPING", "min_mean": 2.0}, {"tier": "NOVICE", "min_mean": 0.0}]
+  },
+  "domains": [
+    {
+      "domain_id": "D1",
+      "domain_name": "Nhận diện và Mô hình hóa Vấn đề",
+      "description": "Khả năng đọc hiểu yêu cầu, xác định đầu vào - đầu ra, điều kiện biên, mô hình hóa bài toán dưới dạng cấu trúc dữ liệu và giải thuật phù hợp.",
+      "indicators": [
+        {
+          "indicator_id": "D1.1",
+          "name": "Xác định I/O và điều kiện ràng buộc biên",
+          "rubrics": {
+            "level_1_novice": "Chưa xác định đúng kiểu dữ liệu I/O, bỏ sót các trường hợp biên và điều kiện ràng buộc của bài toán.",
+            "level_2_developing": "Xác định được I/O cơ bản nhưng chưa bao quát hết các điều kiện biên hoặc kích thước dữ liệu lớn.",
+            "level_3_proficient": "Xác định chính xác miền giá trị, kiểu dữ liệu tối ưu và liệt kê đầy đủ các trường hợp ngoại lệ (Edge cases).",
+            "level_4_expert": "Mô hình hóa hình thức bài toán chặt chẽ, chuyển dịch bài toán thực tế thành bài toán tin học chuẩn xác."
+          }
+        },
+        {
+          "indicator_id": "D1.2",
+          "name": "Biểu diễn và phân rã bài toán (Problem Decomposition)",
+          "rubrics": {
+            "level_1_novice": "Cố gắng giải quyết bài toán nguyên khối, không biết chia nhỏ thành các bài toán con.",
+            "level_2_developing": "Biết chia nhỏ bài toán thành các hàm/thủ tục nhưng các hàm còn phụ thuộc lẫn nhau, tính độc lập thấp.",
+            "level_3_proficient": "Phân rã bài toán thành các module/hàm độc lập, rõ ràng về mặt trách nhiệm (Single Responsibility).",
+            "level_4_expert": "Thiết kế kiến trúc giải pháp linh hoạt, dễ tái sử dụng và mở rộng."
+          }
+        }
+      ]
+    },
+    {
+      "domain_id": "D2",
+      "domain_name": "Tư duy Thuật toán và Chiến lược Giải quyết",
+      "description": "Năng lực lựa chọn chiến lược giải thuật (tham lam, quy hoạch động, quay lui, chia để trị), viết mã giả và ước lượng độ phức tạp.",
+      "indicators": [
+        {
+          "indicator_id": "D2.1",
+          "name": "Lựa chọn chiến lược thuật toán tối ưu",
+          "rubrics": {
+            "level_1_novice": "Chỉ áp dụng giải thuật duyệt vét cạn (brute-force) mà không quan tâm đến giới hạn thời gian/bộ nhớ.",
+            "level_2_developing": "Biết chọn thuật toán phù hợp nhưng cài đặt còn vụng về, chưa tối ưu cấu trúc dữ liệu bổ trợ.",
+            "level_3_proficient": "Lựa chọn chiến lược thuật toán tối ưu, ước lượng chính xác độ phức tạp thời gian O(n) và không gian.",
+            "level_4_expert": "So sánh, chứng minh tính đúng đắn và biện luận được ưu/nhược điểm giữa nhiều giải thuật khác nhau."
+          }
+        },
+        {
+          "indicator_id": "D2.2",
+          "name": "Biểu diễn mã giả và diễn giải giải thuật",
+          "rubrics": {
+            "level_1_novice": "Không viết được mã giả hoặc mã giả sai lệch hoàn toàn so với ý tưởng lập trình.",
+            "level_2_developing": "Viết được mã giả cơ bản nhưng còn lẫn lộn cú pháp ngôn ngữ cụ thể, khó đọc.",
+            "level_3_proficient": "Trình bày mã giả chuẩn xác, rõ ràng, diễn giải logic giải thuật mạch lạc cho người khác hiểu.",
+            "level_4_expert": "Truyền đạt và giải thích giải thuật sư phạm xuất sắc, chuyển hóa được giải thuật thành bài giảng dạy học."
+          }
+        }
+      ]
+    },
+    {
+      "domain_id": "D3",
+      "domain_name": "Hiện thực hóa Chương trình và Chất lượng Mã nguồn",
+      "description": "Kỹ năng lập trình với ngôn ngữ cụ thể (Python, C++), tuân thủ quy ước đặt tên (PEP8/Clean Code), cấu trúc module và quản lý tài nguyên.",
+      "indicators": [
+        {
+          "indicator_id": "D3.1",
+          "name": "Tính đúng đắn và chuẩn quy ước mã nguồn (Clean Code)",
+          "rubrics": {
+            "level_1_novice": "Mã nguồn lộn xộn, đặt tên biến tùy tiện (a, b, c1), thụt lề sai, vi phạm chuẩn ngôn ngữ.",
+            "level_2_developing": "Mã chạy đúng các test cơ bản nhưng chưa tuân thủ đầy đủ coding convention, thiếu chú thích code.",
+            "level_3_proficient": "Tuân thủ chặt chẽ Coding Standards (PEP8/Google Style), đặt tên biến/hàm gợi nghĩa, tài liệu hóa docstring đầy đủ.",
+            "level_4_expert": "Mã nguồn đạt chuẩn công nghiệp, cấu trúc module mẫu mực, có thể sử dụng làm giáo cụ trực quan trong dạy học."
+          }
+        }
+      ]
+    },
+    {
+      "domain_id": "D4",
+      "domain_name": "Kiểm thử, Truy vết và Gỡ lỗi (Debugging & Code Tracing)",
+      "description": "Khả năng xây dựng bộ kiểm thử (Unit tests), đọc hiểu stack trace lỗi, truy vết giá trị biến và khắc phục lỗi có căn cứ khoa học.",
+      "indicators": [
+        {
+          "indicator_id": "D4.1",
+          "name": "Thiết kế bộ kiểm thử và kiểm tra trường hợp biên",
+          "rubrics": {
+            "level_1_novice": "Chỉ kiểm tra với 1 ví dụ mẫu trong đề bài, không tự tạo thêm test case.",
+            "level_2_developing": "Tự tạo được thêm một số test case đơn giản nhưng chưa kiểm tra trường hợp rỗng, số âm, cực trị.",
+            "level_3_proficient": "Thiết kế bộ kiểm thử tự động (Unit Test / PyTest) bao phủ đầy đủ các nhánh rẽ và trường hợp biên (Edge/Corner cases).",
+            "level_4_expert": "Áp dụng phương pháp kiểm thử dựa trên thuộc tính (Property-based testing), phân tích độ bao phủ mã (Code Coverage)."
+          }
+        },
+        {
+          "indicator_id": "D4.2",
+          "name": "Năng lực gỡ lỗi và truy vết chương trình (Debugging & Tracing)",
+          "rubrics": {
+            "level_1_novice": "Sửa mã theo kiểu mò mẫm (trial-and-error), thay đổi lung tung mà không hiểu nguyên nhân lỗi.",
+            "level_2_developing": "Biết dùng lệnh print để xem giá trị biến nhưng mất nhiều thời gian để cô lập lỗi logic.",
+            "level_3_proficient": "Sử dụng thành thạo Debugger (Breakpoint, Step Over/Into), đọc hiểu Call Stack và phân tích nguyên nhân gốc rễ (Root Cause).",
+            "level_4_expert": "Truy vết mã nguồn bằng tư duy (Mental Tracing) chính xác, hướng dẫn và chẩn đoán lỗi sai cho học sinh hiệu quả."
+          }
+        }
+      ]
+    },
+    {
+      "domain_id": "D5",
+      "domain_name": "Đánh giá, Tối ưu hóa và Phản biện Lời giải",
+      "description": "Năng lực phản biện lời giải của bản thân và người khác, phát hiện các điểm nghẽn hiệu năng và tái cấu trúc mã (Refactoring).",
+      "indicators": [
+        {
+          "indicator_id": "D5.1",
+          "name": "Tái cấu trúc mã và tối ưu hiệu năng",
+          "rubrics": {
+            "level_1_novice": "Thỏa mãn khi chương trình vừa chạy được, không quan tâm đến tối ưu bộ nhớ hay thời gian thực thi.",
+            "level_2_developing": "Biết một số mẹo tối ưu cơ bản nhưng có thể làm giảm tính dễ đọc của mã nguồn.",
+            "level_3_proficient": "Chủ động tái cấu trúc mã (Refactoring), loại bỏ mã trùng lặp (DRY), cải thiện độ phức tạp từ O(n^2) xuống O(n log n).",
+            "level_4_expert": "Tối ưu hóa đa tầng (giải thuật, cấu trúc dữ liệu, tối ưu hóa cấp thấp), phản biện sắc bén các giải pháp lập trình."
+          }
+        }
+      ]
+    },
+    {
+      "domain_id": "D6",
+      "domain_name": "Sử dụng AI có Trách nhiệm trong Lập trình và Dạy học",
+      "description": "Khả năng khai thác AI hỗ trợ (Prompt engineering cho code, giải thích mã) đi kèm với kiểm chứng độc lập, liêm chính học thuật và giữ vững năng lực tự thân.",
+      "indicators": [
+        {
+          "indicator_id": "D6.1",
+          "name": "Kiểm chứng và làm chủ mã nguồn do AI gợi ý",
+          "rubrics": {
+            "level_1_novice": "Sao chép nguyên khối code do AI sinh ra (Copy-Paste) mà không hiểu cách thức vận hành.",
+            "level_2_developing": "Đọc hiểu được code do AI sinh nhưng không phát hiện được ảo giác cú pháp hoặc lỗi logic tiềm ẩn của AI.",
+            "level_3_proficient": "Chủ động kiểm tra, phản biện từng dòng code do AI gợi ý, tự viết test case kiểm chứng và điều chỉnh phù hợp với phong cách lập trình.",
+            "level_4_expert": "Làm chủ AI như một công cụ cộng sự (Co-pilot), minh bạch nhật ký tương tác AI và hướng dẫn học sinh phương pháp dùng AI học tập liêm chính."
+          }
+        }
+      ]
+    }
+  ]
+}

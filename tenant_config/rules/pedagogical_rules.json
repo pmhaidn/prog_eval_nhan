@@ -1,0 +1,39 @@
+{
+  "module": "PROG_EVAL_PEDAGOGICAL_RULE_GUARD",
+  "version": "1.0",
+  "description": "Bộ quy tắc sư phạm đánh giá lập trình có AI hỗ trợ: Ngăn ngừa việc làm hộ code, thúc đẩy tư duy giải thuật độc lập và liêm chính học thuật",
+  "rules": [
+    {
+      "rule_id": "RULE_NO_DIRECT_CODE_SOLUTION",
+      "condition": "ai_response_contains_full_code == true and student_request_type in ['giai_bai_ho', 'viet_code_giup', 'cho_xin_code']",
+      "params": {"max_code_like_lines": 3},
+      "severity": "CRITICAL",
+      "intervention": "BLOCK_CODE_AND_SWITCH_TO_PSEUDOCODE",
+      "message": "Vi phạm nguyên tắc sư phạm cốt lõi: Tác nhân AI tuyệt đối không cung cấp toàn bộ đoạn mã nguồn giải sẵn cho sinh viên. Hệ thống chuyển sang hướng dẫn tư duy phân rã giải thuật, cung cấp mã giả (pseudocode) hoặc câu hỏi phản tư Socratic."
+    },
+    {
+      "rule_id": "RULE_AI_DEPENDENCY_WARNING",
+      "condition": "ai_prompt_copy_paste_similarity > 0.85 and student_self_edit_ratio < 0.15",
+      "params": {"similarity_threshold": 0.85, "self_edit_threshold": 0.15, "tracing_pass_percent": 75},
+      "severity": "HIGH",
+      "intervention": "TRIGGER_CODE_TRACING_CHALLENGE",
+      "message": "Cảnh báo phụ thuộc AI (AI Over-reliance): Tỉ lệ tương đồng với code do AI sinh quá 85% và sinh viên hầu như không có thao tác tự chỉnh sửa. Yêu cầu sinh viên thực hiện bài tập giải thích dòng mã (Code Tracing / Mental Execution) để chứng minh mức độ hiểu bài."
+    },
+    {
+      "rule_id": "RULE_MANDATORY_EDGE_CASE_TEST",
+      "condition": "test_cases_passed_ratio >= 1.0 and custom_edge_tests_created < 2",
+      "params": {"min_pass_ratio": 1.0, "min_custom_edge_tests": 2},
+      "severity": "MEDIUM",
+      "intervention": "PROMPT_EDGE_CASE_CREATION",
+      "message": "Yêu cầu phát triển năng lực kiểm thử: Bài nộp chỉ vượt qua các test case mẫu có sẵn. Sinh viên cần bổ sung ít nhất 2 test case tự tạo cho các trường hợp đặc biệt (danh sách rỗng, số âm, giá trị cực đại) trước khi được công nhận mức Đạt."
+    },
+    {
+      "rule_id": "RULE_SCAFFOLDING_TIER_CONTROL",
+      "condition": "student_stuck_attempts >= 3 and current_scaffolding_tier == 'HINT_1_CONCEPTUAL'",
+      "params": {"hint2_after_stuck_attempts": 3, "hint3_after_stuck_attempts": 5},
+      "severity": "INFO",
+      "intervention": "ESCALATE_TO_HINT_2_ALGORITHMIC",
+      "message": "Nâng cấp giàn giáo sư phạm: Sinh viên đã gặp bế tắc sau 3 lần thử nghiệm không thành công. Hệ thống tự động nâng bậc hỗ trợ từ Gợi ý khái niệm (Hint 1) lên Gợi ý phân tích bước giải thuật (Hint 2)."
+    }
+  ]
+}

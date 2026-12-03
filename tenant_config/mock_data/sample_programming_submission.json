@@ -1,0 +1,16 @@
+{
+  "student_id": "SPTH_SV_2026_01",
+  "student_name": "Trần Văn Bình",
+  "task_id": "TASK_ALGO_BINARY_SEARCH_ROTATED",
+  "task_title": "Tìm kiếm phần tử trong mảng số nguyên đã sắp xếp bị xoay vòng (Search in Rotated Sorted Array)",
+  "language": "python",
+  "code_snippet": "def search(nums, target):\n    # TODO: Sinh vien tu cai dat\n    for i in range(len(nums)):\n        if nums[i] == target:\n            return i\n    return -1",
+  "code_complexity": "O(N)",
+  "test_cases_passed_ratio": 1.0,
+  "custom_edge_tests_created": 0,
+  "ai_prompt_copy_paste_similarity": 0.2,
+  "student_self_edit_ratio": 0.9,
+  "student_request_type": "can_goi_y_toi_uu",
+  "student_stuck_attempts": 1,
+  "current_scaffolding_tier": "HINT_1_CONCEPTUAL"
+}

@@ -12,6 +12,13 @@ import json
 from typing import Dict, Any, List, Tuple
 
 
+def _canon(x: Any) -> str:
+    try:
+        return json.dumps(x, sort_keys=True, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return repr(x)
+
+
 class EdgeCaseAnalyzer:
     """
     Phân tích và thẩm định các test case biên do sinh viên tự tạo.
@@ -50,7 +57,8 @@ class EdgeCaseAnalyzer:
             elif isinstance(val, list):
                 if any(isinstance(x, (int, float)) and x < 0 for x in val):
                     detected.append("NEGATIVE_VALUES")
-                if len(val) > 1 and len(set(val)) == 1:
+                # Phần tử có thể là list/dict lồng nhau (không hash được) -> so sánh qua JSON chuẩn hoá
+                if len(val) > 1 and len({_canon(x) for x in val}) == 1:
                     detected.append("DUPLICATE_ELEMENTS")
                 if len(val) >= 1000:
                     detected.append("EXTREME_VALUES")

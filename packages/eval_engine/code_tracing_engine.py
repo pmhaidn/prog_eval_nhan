@@ -1,262 +1,260 @@
 # -*- coding: utf-8 -*-
 """
 CODE TRACING & MENTAL EXECUTION CHALLENGE ENGINE
-Bộ Thử thách Giải thích Mã nguồn & Chạy mô phỏng từng bước (Mental Execution)
-Kích hoạt khi phát hiện ai_prompt_copy_paste_similarity > 0.85 & student_self_edit_ratio < 0.15
+Kích hoạt khi RULE_AI_DEPENDENCY_WARNING (độ tương đồng với phản hồi AI cao & tỷ lệ tự gõ thấp)
+hoặc khi sinh viên tự luyện tập.
 Tenant: prog_eval_agent | NCS Nguyễn Trọng Nhân
-Đại học Sư phạm - Đại học Đà Nẵng
+
+Thiết kế (Phase 1):
+* Mỗi thử thách là một BẢN THỂ (instance) lưu ở máy chủ: câu hỏi kèm đáp án chỉ nằm trong CSDL,
+  trình duyệt chỉ nhận ``id`` + ``prompt``. ``challenge_id`` không tồn tại -> 404 (không tự đạt).
+* Câu hỏi gồm: (1) bộ câu hỏi truy vết soạn sẵn cho từng bài toán (khoá theo task_id đã seed),
+  (2) câu "dự đoán đầu ra" sinh tự động: chạy CHÍNH HÀM SINH VIÊN đã nộp trong sandbox với một
+  đầu vào nhỏ ngẫu nhiên; sinh viên phải dự đoán kết quả.
+* So khớp đáp án: chuẩn hoá rồi so sánh BẰNG NHAU (không dùng ``expected in answer``).
+* Mỗi bản thể chỉ được trả lời một lần; trả lời sai không lộ đáp án.
 """
 
 import ast
-import uuid
-from typing import Dict, Any, List, Optional, Tuple
+import json
+import random
+import re
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from packages.common import safe_sandbox
+
+ERROR_ANSWER = "lỗi"
+
+PREDEFINED_CHALLENGES: Dict[str, List[Dict[str, Any]]] = {
+    "TASK_ALGO_BINARY_SEARCH_ROTATED": [
+        {
+            "template_id": "TRACE_ROTATED_BS_01",
+            "title": "Truy vết Biến Vòng lặp Tìm kiếm Nhị phân Mảng Xoay vòng",
+            "problem_context": "Cho mảng nums = [4, 5, 6, 7, 0, 1, 2] và target = 0 (thuật toán tìm kiếm nhị phân cải tiến).",
+            "description": ("Hãy chạy mô phỏng trong đầu (Mental Execution) và xác định trạng thái các biến "
+                            "ở lần lặp đầu tiên của thuật toán Binary Search trên mảng xoay vòng."),
+            "questions": [
+                {"id": "q1_mid", "prompt": "Tại lần lặp 1 (left = 0, right = 6), giá trị chỉ số 'mid' bằng bao nhiêu?",
+                 "accepted": ["3"], "explanation": "mid = (0 + 6) // 2 = 3."},
+                {"id": "q2_num_mid", "prompt": "Giá trị phần tử nums[mid] là bao nhiêu?",
+                 "accepted": ["7"], "explanation": "nums[3] = 7."},
+                {"id": "q3_branch", "prompt": "Điều kiện nums[left] <= nums[mid] (tức 4 <= 7) là True hay False?",
+                 "accepted": ["true", "đúng"], "explanation": "4 <= 7 nên nửa trái [4, 5, 6, 7] đã sắp xếp tăng dần."},
+                {"id": "q4_next_left", "prompt": "Vì target = 0 không nằm trong [4, 7), giá trị mới của 'left' ở bước tiếp theo là bao nhiêu?",
+                 "accepted": ["4"], "explanation": "Rẽ nhánh else: left = mid + 1 = 4."},
+            ],
+        },
+        {
+            "template_id": "TRACE_ROTATED_BS_02",
+            "title": "Mental Execution: Phần tử không tồn tại trong mảng xoay vòng",
+            "problem_context": "Cho mảng nums = [4, 5, 6, 7, 0, 1, 2] và target = 3 (thuật toán tìm kiếm nhị phân cải tiến).",
+            "description": "Dự đoán các bước chính khi target không có trong mảng.",
+            "questions": [
+                {"id": "q1_mid", "prompt": "Ở lần lặp đầu tiên (left = 0, right = 6), nums[mid] bằng bao nhiêu?",
+                 "accepted": ["7"], "explanation": "mid = 3, nums[3] = 7."},
+                {"id": "q2_side", "prompt": "Vì 3 không thuộc [4, 7), con trỏ nào thay đổi? (left hoặc right)",
+                 "accepted": ["left"], "explanation": "left = mid + 1 = 4."},
+                {"id": "q3_result", "prompt": "Giá trị hàm trả về ở lệnh return cuối cùng là gì?",
+                 "accepted": ["-1"], "explanation": "Vòng lặp kết thúc khi left > right, hàm trả về -1."},
+            ],
+        },
+    ],
+    "TASK_ARRAY_TWO_SUM": [
+        {
+            "template_id": "TRACE_TWO_SUM_HASHMAP_01",
+            "title": "Truy vết Kỹ thuật Bảng băm (Hash Map) cho Two Sum",
+            "problem_context": ("Cho nums = [2, 7, 11, 15], target = 9 và thuật toán: duyệt i, num; diff = target - num; "
+                                "nếu diff có trong từ điển seen thì trả về [seen[diff], i]; ngược lại seen[num] = i."),
+            "description": "Hãy chạy mô phỏng trong đầu từng vòng lặp của thuật toán Hash Map O(N).",
+            "questions": [
+                {"id": "q1_diff0", "prompt": "Ở vòng lặp đầu tiên (i = 0, num = 2), diff bằng bao nhiêu?",
+                 "accepted": ["7"], "explanation": "diff = 9 - 2 = 7."},
+                {"id": "q2_diff1", "prompt": "Ở vòng lặp thứ hai (i = 1, num = 7), diff bằng bao nhiêu?",
+                 "accepted": ["2"], "explanation": "diff = 9 - 7 = 2."},
+                {"id": "q3_in_seen", "prompt": "Tại vòng lặp thứ hai, biểu thức `diff in seen` là True hay False?",
+                 "accepted": ["true", "đúng"], "explanation": "seen = {2: 0} sau vòng 1, nên 2 in seen là True."},
+                {"id": "q4_return", "prompt": "Hàm trả về giá trị gì?",
+                 "accepted": ["[0,1]"], "explanation": "Trả về [seen[2], 1] = [0, 1]."},
+            ],
+        },
+    ],
+}
+
+
+# ----------------------------------------------------------------- normalisation
+def _canon_value(v: Any) -> str:
+    return json.dumps(v, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def normalize_answer(raw: Any) -> str:
+    """Canonical text: lower-case, no whitespace; Python/JSON literals rendered as canonical JSON."""
+    s = str(raw if raw is not None else "").strip()
+    if not s:
+        return ""
+    low = s.lower()
+    if low in {"true", "đúng", "dung"}:
+        return "true"
+    if low in {"false", "sai"}:
+        return "false"
+    if low in {"none", "null"}:
+        return "null"
+    if low in {"lỗi", "loi", "error", "exception"}:
+        return ERROR_ANSWER
+    for parser in (json.loads, ast.literal_eval):
+        try:
+            v = parser(s)
+            if isinstance(v, tuple):
+                v = list(v)
+            if isinstance(v, (int, float, list, dict, bool)) or v is None:
+                return _canon_value(v)
+        except Exception:
+            continue
+    return re.sub(r"\s+", "", low)
+
+
+def expected_from_output(value: Any) -> List[str]:
+    """Accepted normalised answers for a sandbox output value."""
+    acc = [_canon_value(value)]
+    if isinstance(value, str):
+        acc.append(re.sub(r"\s+", "", value.strip().lower()))
+    if isinstance(value, bool):
+        acc.append("true" if value else "false")
+    return list(dict.fromkeys(acc))
+
+
+# ----------------------------------------------------------------- random small inputs
+def _gen_rotated_search(rng: random.Random) -> Dict[str, Any]:
+    n = rng.randint(3, 6)
+    base = sorted(rng.sample(range(-9, 20), n))
+    k = rng.randrange(n)
+    nums = base[k:] + base[:k]
+    target = rng.choice(nums) if rng.random() < 0.7 else rng.choice([x for x in range(-9, 20) if x not in nums])
+    return {"nums": nums, "target": target}
+
+
+def _gen_two_sum(rng: random.Random) -> Dict[str, Any]:
+    n = rng.randint(3, 5)
+    nums = rng.sample(range(-9, 20), n)
+    i, j = sorted(rng.sample(range(n), 2))
+    return {"nums": nums, "target": nums[i] + nums[j]}
+
+
+INPUT_GENERATORS: Dict[str, Callable[[random.Random], Any]] = {
+    "TASK_ALGO_BINARY_SEARCH_ROTATED": _gen_rotated_search,
+    "TASK_ARRAY_TWO_SUM": _gen_two_sum,
+}
+
+
+def format_call(function_name: str, inp: Any) -> str:
+    if isinstance(inp, dict):
+        args = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in inp.items())
+    elif isinstance(inp, list):
+        args = ", ".join(json.dumps(v, ensure_ascii=False) for v in inp)
+    else:
+        args = json.dumps(inp, ensure_ascii=False)
+    return f"{function_name}({args})"
 
 
 class CodeTracingEngine:
-    """
-    Tạo và thẩm định bài tập Code Tracing / Mental Execution dành riêng cho sinh viên Sư phạm Tin học.
-    Đảm bảo sinh viên hiểu sâu sắc cơ chế hoạt động của thuật toán và dòng mã trước khi được công nhận.
-    """
+    """Sinh và thẩm định bài tập Code Tracing / Mental Execution (đáp án chỉ ở máy chủ)."""
 
-    PREDEFINED_CHALLENGES = {
-        "TASK_ALGO_BINARY_SEARCH_ROTATED": [
-            {
-                "challenge_id": "TRACE_ROTATED_BS_01",
-                "title": "Truy vết Biến Vòng lặp Tìm kiếm Nhị phân Mảng Xoay vòng",
-                "task_id": "TASK_ALGO_BINARY_SEARCH_ROTATED",
-                "problem_context": "Cho mảng nums = [4, 5, 6, 7, 0, 1, 2] và target = 0.",
-                "description": (
-                    "Hãy thực hiện chạy mô phỏng trong đầu (Mental Execution) và xác định trạng thái các biến "
-                    "ở lần lặp đầu tiên (Iteration 1) của thuật toán Binary Search."
-                ),
-                "questions": [
-                    {
-                        "id": "q1_mid",
-                        "prompt": "Tại lần lặp 1 (left = 0, right = 6), giá trị chỉ số 'mid' bằng bao nhiêu?",
-                        "expected": "3",
-                        "explanation": "mid = (0 + 6) // 2 = 3."
-                    },
-                    {
-                        "id": "q2_num_mid",
-                        "prompt": "Giá trị phần tử tại vị trí nums[mid] là bao nhiêu?",
-                        "expected": "7",
-                        "explanation": "nums[3] = 7."
-                    },
-                    {
-                        "id": "q3_branch",
-                        "prompt": "Nhánh điều kiện nums[left] <= nums[mid] (tức 4 <= 7) trả về True hay False?",
-                        "expected": "True",
-                        "explanation": "Do 4 <= 7 nên nửa bên trái [4, 5, 6, 7] đã được sắp xếp tăng dần liên tục."
-                    },
-                    {
-                        "id": "q4_next_left",
-                        "prompt": "Do target = 0 không nằm trong khoảng [4, 7), biến 'left' ở bước tiếp theo sẽ nhận giá trị mới bằng bao nhiêu?",
-                        "expected": "4",
-                        "explanation": "Thuật toán rẽ vào nhánh else: left = mid + 1 = 3 + 1 = 4."
-                    }
-                ]
-            },
-            {
-                "challenge_id": "TRACE_ROTATED_BS_02",
-                "title": "Mô phỏng Mental Execution với Phần tử không tồn tại",
-                "task_id": "TASK_ALGO_BINARY_SEARCH_ROTATED",
-                "problem_context": "Cho mảng nums = [4, 5, 6, 7, 0, 1, 2] và target = 3.",
-                "description": "Dự đoán giá trị kết quả cuối cùng mà hàm trả về khi target không có trong mảng.",
-                "questions": [
-                    {
-                        "id": "q1_result",
-                        "prompt": "Giá trị chỉ số mà hàm trả về ở lệnh return cuối cùng là gì?",
-                        "expected": "-1",
-                        "explanation": "Khi vòng lặp while kết thúc (left > right) mà không tìm thấy target, hàm trả về -1."
-                    }
-                ]
-            }
-        ],
-        "TASK_ALGO_TWO_SUM_SORTED": [
-            {
-                "challenge_id": "TRACE_TWO_SUM_01",
-                "title": "Truy vết Kỹ thuật Hai Con Trỏ (Two Pointers)",
-                "task_id": "TASK_ALGO_TWO_SUM_SORTED",
-                "problem_context": "Cho mảng numbers = [2, 7, 11, 15] và target = 9.",
-                "description": "Xác định các giá trị con trỏ và tổng ở bước đầu tiên.",
-                "questions": [
-                    {
-                        "id": "q1_sum",
-                        "prompt": "Tổng numbers[left] + numbers[right] tại bước đầu tiên (left=0, right=3) là bao nhiêu?",
-                        "expected": "17",
-                        "explanation": "numbers[0] + numbers[3] = 2 + 15 = 17."
-                    },
-                    {
-                        "id": "q2_action",
-                        "prompt": "Do tổng 17 > target (9), con trỏ nào sẽ dịch chuyển (left tăng hay right giảm)?",
-                        "expected": "right giảm",
-                        "explanation": "Vì mảng đã sắp xếp, để giảm tổng ta phải giảm con trỏ right: right = right - 1."
-                    }
-                ]
-            }
-        ]
-    }
+    PREDEFINED_CHALLENGES = PREDEFINED_CHALLENGES
 
     @classmethod
-    def get_or_generate_challenge(cls, task_id: str, student_code: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Lấy thử thách Code Tracing phù hợp với bài toán hoặc tạo động từ AST mã nguồn sinh viên.
-        """
-        # 1. Nếu có bài tập định sẵn
-        if task_id in cls.PREDEFINED_CHALLENGES and len(cls.PREDEFINED_CHALLENGES[task_id]) > 0:
-            challenge = cls.PREDEFINED_CHALLENGES[task_id][0]
-            return {
-                "challenge_id": challenge["challenge_id"],
-                "title": challenge["title"],
-                "task_id": task_id,
-                "problem_context": challenge["problem_context"],
-                "description": challenge["description"],
-                "questions": [
-                    {
-                        "id": q["id"],
-                        "prompt": q["prompt"]
-                    } for q in challenge["questions"]
-                ],
-                "total_questions": len(challenge["questions"]),
-                "pedagogical_purpose": (
-                    "Chứng minh mức độ hiểu bản chất thuật toán và tránh tình trạng sao chép máy móc "
-                    "code sinh bởi AI (AI Over-reliance prevention)."
-                )
-            }
-
-        # 2. Sinh động dựa trên phân tích AST mã nguồn
-        dynamic_questions = []
-        function_name = "solution"
-        loop_vars = []
-
-        if student_code:
-            try:
-                tree = ast.parse(student_code)
-                for node in ast.walk(tree):
-                    if isinstance(node, ast.FunctionDef):
-                        function_name = node.name
-                    elif isinstance(node, (ast.For, ast.While)):
-                        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
-                            loop_vars.append(node.target.id)
-            except Exception:
-                pass
-
-        dyn_id = f"TRACE_DYN_{uuid.uuid4().hex[:6]}"
+    def predict_output_question(cls, task_id: str, function_name: str, student_code: str,
+                                public_inputs: List[Any], rng: Optional[random.Random] = None,
+                                timeout_s: float = 3.0) -> Optional[Dict[str, Any]]:
+        """Run the STUDENT's own function on a random small input; return a question with server-side answer."""
+        if not student_code or not function_name:
+            return None
+        rng = rng or random.SystemRandom()
+        gen = INPUT_GENERATORS.get(task_id)
+        if gen is not None:
+            inp = gen(rng)
+        elif public_inputs:
+            inp = rng.choice(public_inputs)
+        else:
+            return None
+        res = safe_sandbox.run_function_tests(student_code, function_name, [{"input": inp}], timeout_s=timeout_s)
+        if res.get("status") != "OK" or not res.get("cases"):
+            return None
+        case = res["cases"][0]
+        if case.get("error"):
+            accepted = [ERROR_ANSWER]
+            explanation = f"Hàm của bạn phát sinh lỗi {case['error']['type']} với đầu vào này."
+        else:
+            accepted = expected_from_output(case["actual"])
+            explanation = f"Hàm của bạn trả về {json.dumps(case['actual'], ensure_ascii=False)}."
+        call = format_call(function_name, inp)
         return {
-            "challenge_id": dyn_id,
-            "title": f"Thử thách Mental Execution cho hàm {function_name}()",
-            "task_id": task_id,
-            "problem_context": f"Hàm {function_name}() đang xử lý dữ liệu kiểm thử biên.",
-            "description": "Hãy phân tích dòng mã của bạn và trả lời giá trị các bước chạy logic sau.",
-            "questions": [
-                {
-                    "id": "dyn_q1",
-                    "prompt": "Mã nguồn của bạn sử dụng cấu trúc lặp/điều kiện nào để giải quyết bài toán? (while / for / recursion)"
-                },
-                {
-                    "id": "dyn_q2",
-                    "prompt": "Khi dữ liệu đầu vào là mảng rỗng [], hàm của bạn sẽ trả về kết quả gì?"
-                }
-            ],
-            "total_questions": 2,
-            "pedagogical_purpose": "Thẩm định tư duy kiểm thử biên và khả năng diễn giải mã nguồn của sinh viên."
+            "id": "q_predict_output", "kind": "predict_output", "input": inp,
+            "prompt": (f"Với chính mã bạn đã nộp, lời gọi {call} trả về giá trị gì? "
+                       f"(Nhập giá trị Python/JSON, ví dụ -1 hoặc [0, 1]; nếu hàm phát sinh lỗi, nhập: lỗi)"),
+            "accepted": accepted, "explanation": explanation,
         }
 
     @classmethod
-    def verify_student_trace(
-        cls,
-        task_id: str,
-        challenge_id: str,
-        student_answers: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Thẩm định câu trả lời thử thách Code Tracing của sinh viên.
-        """
-        # Tìm bài tập mẫu
-        challenge_spec = None
-        for t_id, challenges in cls.PREDEFINED_CHALLENGES.items():
-            for c in challenges:
-                if c["challenge_id"] == challenge_id:
-                    challenge_spec = c
-                    break
-            if challenge_spec:
-                break
-
-        # Nếu là câu hỏi định sẵn
-        if challenge_spec:
-            questions = challenge_spec["questions"]
-            correct_count = 0
-            feedback_items = []
-
-            for q in questions:
-                q_id = q["id"]
-                expected = q["expected"].strip().lower()
-                student_val = str(student_answers.get(q_id, "")).strip().lower()
-
-                # Kiểm tra so khớp mềm dẻo (case-insensitive, chấp nhận từ đồng nghĩa)
-                is_correct = False
-                if student_val == expected:
-                    is_correct = True
-                elif expected == "true" and student_val in ["true", "đúng", "1", "yes"]:
-                    is_correct = True
-                elif expected == "false" and student_val in ["false", "sai", "0", "no"]:
-                    is_correct = True
-                elif expected == "right giảm" and ("right" in student_val and ("giảm" in student_val or "-" in student_val)):
-                    is_correct = True
-                elif expected in student_val:
-                    is_correct = True
-
-                if is_correct:
-                    correct_count += 1
-                    feedback_items.append({
-                        "question_id": q_id,
-                        "status": "CORRECT",
-                        "student_answer": student_answers.get(q_id, ""),
-                        "explanation": q["explanation"]
-                    })
-                else:
-                    feedback_items.append({
-                        "question_id": q_id,
-                        "status": "INCORRECT",
-                        "student_answer": student_answers.get(q_id, ""),
-                        "expected": q["expected"],
-                        "explanation": q["explanation"]
-                    })
-
-            total = len(questions)
-            pass_ratio = correct_count / max(total, 1)
-            passed = pass_ratio >= 0.75  # Đạt từ 75% trở lên
-
-            return {
-                "challenge_id": challenge_id,
-                "passed": passed,
-                "score_percent": round(pass_ratio * 100, 1),
-                "correct_count": correct_count,
-                "total_questions": total,
-                "feedback_items": feedback_items,
-                "message": (
-                    "✓ Xuất sắc! Bạn đã hoàn thành thử thách Code Tracing và chứng minh được mức độ hiểu sâu "
-                    "bản chất từng bước chạy của đoạn mã. Hệ thống mở khóa nộp bài chính thức!"
-                    if passed
-                    else "✗ Bạn chưa vượt qua thử thách Code Tracing (cần đúng tối thiểu 75%). "
-                    "Hãy đọc kỹ giải thích từng bước và thử lại để làm chủ đoạn mã trước khi nộp."
-                )
-            }
-
-        # Nếu là câu hỏi động / generic
-        # Chấp nhận nếu sinh viên có trả lời nghiêm túc (> 3 ký tự mỗi câu)
-        answered_count = sum(1 for v in student_answers.values() if len(str(v).strip()) >= 2)
-        passed = answered_count >= 1
+    def build_challenge(cls, task_id: str, function_name: str, student_code: Optional[str],
+                        public_inputs: List[Any], rng: Optional[random.Random] = None) -> Optional[Dict[str, Any]]:
+        """Return a full (server-side) challenge spec, or None when nothing can be generated."""
+        rng = rng or random.SystemRandom()
+        templates = cls.PREDEFINED_CHALLENGES.get(task_id) or []
+        tpl = rng.choice(templates) if templates else None
+        questions = [dict(q, kind="trace") for q in (tpl["questions"] if tpl else [])]
+        pq = cls.predict_output_question(task_id, function_name, student_code or "", public_inputs, rng)
+        if pq:
+            questions.append(pq)
+        if not questions:
+            return None
         return {
-            "challenge_id": challenge_id,
-            "passed": passed,
-            "score_percent": 100.0 if passed else 0.0,
-            "correct_count": answered_count,
-            "total_questions": len(student_answers) if student_answers else 1,
-            "feedback_items": [],
+            "template_id": tpl["template_id"] if tpl else "PREDICT_OUTPUT_ONLY",
+            "title": tpl["title"] if tpl else f"Thử thách Mental Execution cho hàm {function_name}()",
+            "problem_context": tpl["problem_context"] if tpl else "Dự đoán đầu ra của chính hàm bạn đã nộp.",
+            "description": (tpl["description"] if tpl else "") + (
+                " Câu cuối yêu cầu dự đoán đầu ra của CHÍNH mã bạn đã nộp." if pq else ""),
+            "questions": questions,
+        }
+
+    @staticmethod
+    def public_view(challenge_id: str, task_id: str, spec: Dict[str, Any]) -> Dict[str, Any]:
+        qs = spec["questions"]
+        return {
+            "challenge_id": challenge_id, "task_id": task_id, "title": spec["title"],
+            "problem_context": spec["problem_context"], "description": spec["description"],
+            "questions": [{"id": q["id"], "prompt": q["prompt"], "kind": q.get("kind", "trace")} for q in qs],
+            "total_questions": len(qs),
+            "pedagogical_purpose": ("Chứng minh mức độ hiểu bản chất thuật toán và tránh sao chép máy móc "
+                                    "code sinh bởi AI (AI Over-reliance prevention)."),
+        }
+
+    @staticmethod
+    def verify_answers(spec: Dict[str, Any], answers: Dict[str, Any], pass_percent: float = 75.0) -> Dict[str, Any]:
+        questions = spec["questions"]
+        correct = 0
+        predict_ok = True
+        items = []
+        for q in questions:
+            given = answers.get(q["id"], "")
+            accepted = {normalize_answer(a) for a in q["accepted"]} | set(q["accepted"])
+            norm = normalize_answer(given)
+            ok = bool(norm) and norm in accepted
+            if q.get("kind") == "predict_output" and not ok:
+                predict_ok = False
+            correct += int(ok)
+            items.append({"question_id": q["id"], "status": "CORRECT" if ok else "INCORRECT",
+                          "student_answer": str(given)[:200],
+                          "explanation": q["explanation"] if ok else "Chưa chính xác. Hãy chạy lại từng bước trên giấy."})
+        total = len(questions)
+        score = round(100.0 * correct / max(total, 1), 1)
+        passed = score >= pass_percent and predict_ok
+        return {
+            "passed": passed, "score_percent": score, "correct_count": correct, "total_questions": total,
+            "feedback_items": items,
             "message": (
-                "✓ Thử thách Mental Execution đã được ghi nhận thành công."
-                if passed
-                else "Vui lòng nhập đầy đủ câu trả lời giải thích mã nguồn."
-            )
+                "✓ Xuất sắc! Bạn đã hoàn thành thử thách Code Tracing và chứng minh được mức độ hiểu "
+                "từng bước chạy của đoạn mã. Bạn có thể nộp lại bài."
+                if passed else
+                f"✗ Bạn chưa vượt qua thử thách Code Tracing (cần đúng tối thiểu {pass_percent:.0f}% và đúng câu dự đoán đầu ra). "
+                "Hãy yêu cầu một thử thách mới và thử lại."
+            ),
         }
