@@ -99,6 +99,7 @@ class RubricEvaluator:
         ai_similarity: float = 0.0,
         code_tracing_passed: bool = False,
         ai_dependency_flag: Optional[bool] = None,
+        pedagogical_explanation: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Trả về điểm chi tiết 6 miền, bằng chứng từng miền và cấp độ tổng thể."""
         code_str = code_str or ""
@@ -120,8 +121,11 @@ class RubricEvaluator:
             + (0.7 if custom_edge_count >= 1 else 0)
         d1 = min(4.0, round(d1, 2))
 
-        # D2: Tư duy Thuật toán
-        d2 = 1.5 + (1.2 if test_passed_ratio >= 0.8 else 0)
+        # D2: Tư duy Thuật toán & Chiến lược Giải quyết (bao gồm diễn giải/mã giả sư phạm)
+        expl = (pedagogical_explanation or "").strip()
+        expl_len = len(expl)
+        expl_bonus = 0.3 if expl_len >= 30 else (0.15 if expl_len >= 10 else 0.0)
+        d2 = 1.5 + (1.2 if test_passed_ratio >= 0.8 else 0) + expl_bonus
         if execution_time_ms < 50.0 and test_passed_ratio >= 1.0:
             d2 += 1.0
         elif execution_time_ms < 200.0 and test_passed_ratio >= 1.0:
@@ -164,7 +168,8 @@ class RubricEvaluator:
         domain_scores = {"D1": d1, "D2": d2, "D3": d3, "D4": d4, "D5": d5, "D6": d6}
         evidence = {
             "D1": {"test_passed_ratio": test_passed_ratio, "valid_edge_tests": custom_edge_count},
-            "D2": {"test_passed_ratio": test_passed_ratio, "execution_time_ms": execution_time_ms},
+            "D2": {"test_passed_ratio": test_passed_ratio, "execution_time_ms": execution_time_ms,
+                   "has_pedagogical_explanation": expl_len >= 10, "explanation_chars": expl_len},
             "D3": {"has_comments_or_docstring": has_comments, "function_count": func_count,
                    "non_empty_lines": line_count},
             "D4": {"valid_edge_tests": custom_edge_count, "edge_passed_ratio": edge_passed_ratio,

@@ -388,6 +388,11 @@ def generate_student_competency_pdf(submission_data: Dict[str, Any]) -> bytes:
 
     # 4. Comment
     el.append(P("4. NHẬN XÉT SƯ PHẠM", section_head))
+    expl_text = (d.get("pedagogical_explanation") or "").strip()
+    if expl_text:
+        el.append(B("Mã giả & Diễn giải Sư phạm của sinh viên (D2):", bold))
+        el.append(P(expl_text[:1000] + ("..." if len(expl_text) > 1000 else "")))
+        el.append(Spacer(1, 6))
     if teacher:
         el.append(B(f"Nhận xét của giảng viên ({DECISION_VI.get(teacher.get('decision'), teacher.get('decision'))}, "
                     f"{_fmt_dt(teacher.get('created_at'))})", bold))

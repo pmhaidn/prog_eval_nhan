@@ -134,6 +134,7 @@ class Submission(Base):
     code_tracing_challenge_id = Column(String(64), nullable=True)
     affective_state = Column(String(64), default="ENGAGED_FLOW")
     debug_duration_sec = Column(Float, default=0.0)   # server-side time on task
+    pedagogical_explanation = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=utcnow)
 

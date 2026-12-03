@@ -176,6 +176,7 @@ class SubmissionRequest(BaseModel):
     language: str = Field("python", pattern="^(python|cpp|java)$")
     custom_edge_tests: Optional[List[EdgeTestCaseItem]] = Field(default_factory=list, max_length=MAX_EDGE_TESTS)
     student_request_type: Optional[str] = Field("tu_lam_bai", max_length=32)
+    pedagogical_explanation: Optional[str] = Field("", max_length=2000)
 
 
 class LoginIn(BaseModel):
@@ -735,7 +736,7 @@ def submit_and_evaluate(req: SubmissionRequest, user=Depends(current_user), db=D
         code_str=req.code_snippet, test_passed_ratio=std_pass_ratio, custom_edge_count=edge_count,
         edge_passed_ratio=edge_pass_ratio, execution_time_ms=float(exec_res.get("execution_time_ms") or 0.0),
         self_edit_ratio=self_edit_for_rules, ai_similarity=ai_sim, code_tracing_passed=tracing["passed"],
-        ai_dependency_flag=dep_flag)
+        ai_dependency_flag=dep_flag, pedagogical_explanation=req.pedagogical_explanation)
 
     min_edges = PedagogicalRuleGuard.min_edge_tests()
     if not success:
@@ -761,6 +762,7 @@ def submit_and_evaluate(req: SubmissionRequest, user=Depends(current_user), db=D
     sub_record = Submission(
         student_id=str(user.id), student_name=(u.full_name if u else str(user.id)), task_id=task.id,
         task_title=task.title, code_snippet=req.code_snippet, language=req.language, status=submission_status,
+        pedagogical_explanation=((req.pedagogical_explanation or "").strip() or None),
         attempt_number=attempt_number,
         course_id=enr.course_id if enr else None, study_group=enr.study_group if enr else None,
         experiment_round=enr.experiment_round if enr else None,
@@ -1264,6 +1266,7 @@ def teacher_submission_detail(sub_id: str, user=Depends(staff_user), db=Depends(
         "task_title": s.task_title, "status": s.status, "attempt_number": s.attempt_number,
         "study_group": exp["study_group"], "experiment_round": exp["experiment_round"], "course_id": exp["course_id"],
         "created_at": _iso(s.created_at), "code_snippet": s.code_snippet,
+        "pedagogical_explanation": s.pedagogical_explanation or "",
         "execution": _loads(s.execution_json, {}), "custom_edge_cases": _loads(s.custom_edge_cases, []),
         "telemetry": _loads(s.telemetry_json, {}),
         "metrics": {"test_cases_passed_ratio": s.test_cases_passed_ratio, "custom_edge_tests_valid": s.custom_edge_tests_created,
@@ -1364,6 +1367,8 @@ EXPORT_CODEBOOK = [
     {"name": "code_tracing_passed", "label": "Đạt Code Tracing sau cảnh báo phụ thuộc AI", "type": "binary", "values": "0|1", "source": "code_tracing_logs"},
     {"name": "affective_state", "label": "Trạng thái cảm xúc ước lượng (heuristic)", "type": "nominal", "values": "ENGAGED_FLOW|CONFUSED_STRUGGLING|FRUSTRATED_STUCK", "source": "server telemetry"},
     {"name": "execution_time_ms", "label": "Tổng thời gian chạy test (ms)", "type": "scale", "values": "", "source": "sandbox"},
+    {"name": "has_explanation", "label": "Có diễn giải mã giả / sư phạm (>=10 ký tự)", "type": "binary", "values": "0|1", "source": "submissions.pedagogical_explanation"},
+    {"name": "explanation_len", "label": "Độ dài diễn giải sư phạm (ký tự)", "type": "integer", "values": ">=0", "source": "submissions.pedagogical_explanation"},
 ] + [{"name": f"AI_{d}", "label": f"Điểm AI (heuristic_v1) miền {d}", "type": "scale", "values": "1..4", "source": "rubric_evaluator"} for d in DOMAINS] + [
     {"name": "AI_mean", "label": "Điểm AI trung bình", "type": "scale", "values": "1..4", "source": "rubric_evaluator"},
     {"name": "competency_tier", "label": "Xếp loại AI", "type": "ordinal", "values": "NOVICE|DEVELOPING|PROFICIENT|EXPERT", "source": "rubric_evaluator"},
@@ -1404,6 +1409,8 @@ def export_spss_csv(user=Depends(staff_user), db=Depends(get_db)):
             "stuck_attempts": tel.get("student_stuck_attempts"), "rule_flags": ";".join(_flags_of(s)),
             "ai_dependency_flag": bool(tel.get("ai_dependency_flag")), "code_tracing_passed": bool(s.code_tracing_passed),
             "affective_state": s.affective_state, "execution_time_ms": s.execution_time_ms,
+            "has_explanation": len((s.pedagogical_explanation or "").strip()) >= 10,
+            "explanation_len": len((s.pedagogical_explanation or "").strip()),
             "AI_mean": round(sum(vals) / len(vals), 3) if vals else None, "competency_tier": s.overall_competency_tier,
             "scoring_method": s.scoring_method, "created_at": s.created_at,
         }
@@ -1468,6 +1475,7 @@ def export_submission_pdf(sub_id: str, user=Depends(staff_user), db=Depends(get_
         "rubric_scores": scores, "domain_labels": RubricEvaluator.domain_labels(),
         "scoring_method": sub.scoring_method, "framework_id": RubricEvaluator.RUBRIC["framework_id"],
         "teacher_review": _review_dict(latest_review, db),
+        "pedagogical_explanation": sub.pedagogical_explanation or "",
         "behavior_profile": behavior_profile(db, sub.student_id),
         "allow_ai_narrative": True,
     }

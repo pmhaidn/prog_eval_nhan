@@ -232,6 +232,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         <textarea id="codeEditor"></textarea>
 
+        <details id="pedagogyExpBox" class="mt-2.5 bg-[#F5F6F8] border border-[#E4E7EC] rounded-xl px-3.5 py-2">
+          <summary class="text-xs font-semibold text-[#1F2537] cursor-pointer select-none flex flex-wrap items-center justify-between gap-2">
+            <span><i class="fa-solid fa-chalkboard-user text-[#B4703E] mr-1.5"></i>Mã giả &amp; Diễn giải Sư phạm (tùy chọn – cộng điểm D2)</span>
+            <span class="text-[11px] font-normal text-[#5D6575]">Trình bày ý tưởng, độ phức tạp &amp; cách giảng giải</span>
+          </summary>
+          <textarea id="pedagogicalExplanation" rows="3" maxlength="2000" placeholder="Ví dụ: Em dùng tìm kiếm nhị phân trên mảng xoay vòng. Độ phức tạp thời gian O(log N), không gian O(1). Khi dạy học sinh THPT, em minh họa bằng..." class="mt-2 w-full bg-white border border-[#E4E7EC] rounded-lg px-3 py-2 text-xs text-[#171B26] focus:outline-none focus:border-[#1F2537]"></textarea>
+        </details>
+
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#EFF1F4]">
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button onclick="runSandbox()" class="btn-soft px-3.5 py-2 text-xs flex-1 sm:flex-initial justify-center flex items-center gap-1.5">
@@ -938,7 +946,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!currentTask) return;
       await flushTelemetry();
       try {
-        const res = await api('/api/sandbox/submit', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), language: currentLang, custom_edge_tests: customEdgeTests}});
+        const explEl = document.getElementById('pedagogicalExplanation');
+        const res = await api('/api/sandbox/submit', {method: 'POST', body: {task_id: currentTask.id, code_snippet: editor.getValue(), language: currentLang, custom_edge_tests: customEdgeTests, pedagogical_explanation: explEl ? explEl.value : ''}});
         const data = await res.json();
         if (!res.ok) { alert(typeof data.detail === 'string' ? data.detail : 'Dữ liệu không hợp lệ'); return; }
         renderResults(data.execution); showRatio(data.student_self_edit_ratio);
@@ -1537,6 +1546,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('dBody').innerHTML =
         section('Nhóm / vòng', esc(groupLabel(d.study_group)) + ' / ' + esc(d.experiment_round) + ' • trạng thái: ' + esc(d.status)) +
         section('Mô hình Người học 6 chiều', lmHtml) +
+        section('Mã giả & Diễn giải Sư phạm (D2)', d.pedagogical_explanation ? '<pre class="whitespace-pre-wrap text-xs bg-white p-2.5 rounded-lg border border-[#E4E7EC]">' + esc(d.pedagogical_explanation) + '</pre>' : '<i class="text-[#5D6575]">Sinh viên chưa nhập diễn giải</i>') +
         section('Mã nguồn', '<pre class="whitespace-pre-wrap font-mono text-[11px] bg-white p-2.5 rounded-lg border border-[#E4E7EC] max-h-72 overflow-auto">' + esc(d.code_snippet) + '</pre>') +
         section('Kết quả test chuẩn', tests) + section('Test biên của sinh viên', edges) +
         section('Rubric AI (' + (ai.scoring_method || '') + ', ' + (ai.tier || '') + ')', '<table>' + rub + '</table>') +
