@@ -1370,6 +1370,32 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
           <div id="studyEnrollmentsBox" class="overflow-x-auto"></div>
         </div>
 
+        <div class="card p-5 text-xs space-y-3">
+          <h2 class="text-sm font-bold text-[#171B26] flex items-center gap-2"><i class="fa-solid fa-code-branch text-[#1F2537]"></i> Ngân hàng Bài toán Lập trình (Tạo Bài mới)</h2>
+          <div class="grid md:grid-cols-4 gap-2">
+            <input id="ntTitle" placeholder="Tên bài toán (vd: Tìm số lớn nhất)" class="md:col-span-2 bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            <input id="ntCat" placeholder="Chủ đề (vd: Mảng &amp; Chuỗi)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+            <select id="ntDiff" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5">
+              <option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div class="grid md:grid-cols-3 gap-2">
+            <input id="ntFn" placeholder="Tên hàm Python/C++/Java (vd: solve)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+            <input id="ntIn" placeholder="Đầu vào (vd: nums: List[int])" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+            <input id="ntOut" placeholder="Đầu ra (vd: int)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono">
+          </div>
+          <textarea id="ntDesc" rows="2" placeholder="Mô tả đề bài và ràng buộc sư phạm..." class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"></textarea>
+          <div class="grid md:grid-cols-2 gap-2">
+            <textarea id="ntBoiler" rows="3" placeholder="Mã mẫu Python (def solve(nums): ...)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+            <textarea id="ntRef" rows="3" placeholder="Lời giải mẫu Python (dùng kiểm định test biên)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+          </div>
+          <textarea id="ntTests" rows="2" placeholder='JSON test chuẩn (>=2 test), vd: [{"input_args":{"nums":[1,3,2]},"expected_output":3,"hidden":false},{"input_args":{"nums":[-5,-1]},"expected_output":-1,"hidden":true}]' class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5 font-mono"></textarea>
+          <div class="flex items-center justify-between">
+            <span id="ntMsg" class="text-[#1E7B52] font-semibold"></span>
+            <button onclick="createTeacherTask()" class="btn-primary px-3.5 py-1.5">Thêm bài toán</button>
+          </div>
+        </div>
+
         <div class="card p-5 text-xs">
           <h2 class="text-sm font-bold text-[#171B26] mb-3 flex items-center gap-2"><i class="fa-solid fa-users text-[#1E7B52]"></i> Quản lý Tài khoản Sinh viên</h2>
           <div class="grid md:grid-cols-2 gap-4">
@@ -1659,6 +1685,28 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
       const d = await r.json();
       document.getElementById('rMsg').textContent = r.ok ? '✓ Đã lưu thẩm định.' : (typeof d.detail === 'string' ? d.detail : 'Dữ liệu không hợp lệ');
       if (r.ok) { loadQueue(); loadAgreement(); openDetail(currentDetail.id); }
+    }
+
+    async function createTeacherTask(){
+      const msg = document.getElementById('ntMsg');
+      let tests = [];
+      try { tests = JSON.parse(document.getElementById('ntTests').value || '[]'); }
+      catch(e) { msg.textContent = 'JSON test chuẩn không hợp lệ'; return; }
+      const body = {
+        title: document.getElementById('ntTitle').value.trim(),
+        category: document.getElementById('ntCat').value.trim() || 'Thuật toán',
+        difficulty: document.getElementById('ntDiff').value,
+        function_name: document.getElementById('ntFn').value.trim(),
+        input_format: document.getElementById('ntIn').value.trim() || 'nums: List[int]',
+        output_format: document.getElementById('ntOut').value.trim() || 'int',
+        description: document.getElementById('ntDesc').value.trim(),
+        boilerplate_code: document.getElementById('ntBoiler').value,
+        reference_solution: document.getElementById('ntRef').value,
+        standard_test_cases: tests,
+      };
+      const r = await api('/api/teacher/tasks', {method:'POST', body});
+      const d = await r.json();
+      msg.textContent = r.ok ? ('✓ Đã thêm bài toán: ' + d.id) : ('Lỗi: ' + (typeof d.detail === 'string' ? d.detail : 'kiểm tra lại dữ liệu'));
     }
 
     async function loadStudyCourses(){

@@ -18,6 +18,7 @@ import logging
 import os
 import secrets
 import sys
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -204,6 +205,21 @@ class ReviewIn(BaseModel):
     decision: str = Field(..., pattern="^(accept|adjust|reject)$")
     scores: Optional[Dict[str, Optional[float]]] = None
     reason: Optional[str] = Field("", max_length=4000)
+
+
+class TaskCreateIn(BaseModel):
+    title: str = Field(..., min_length=3, max_length=255)
+    category: str = Field("Thuật toán", max_length=100)
+    difficulty: str = Field("Medium", pattern="^(Easy|Medium|Hard)$")
+    function_name: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    description: str = Field(..., min_length=10, max_length=8000)
+    input_format: str = Field("nums: List[int]", max_length=255)
+    output_format: str = Field("int", max_length=255)
+    constraints: str = Field("", max_length=500)
+    boilerplate_code: str = Field(..., min_length=10, max_length=4000)
+    reference_solution: str = Field(..., min_length=10, max_length=8000)
+    standard_test_cases: List[Dict[str, Any]] = Field(..., min_length=2, max_length=20)
+    edge_case_hints: Optional[List[str]] = Field(default_factory=list, max_length=10)
 
 
 # ------------------------------------------------------------------------------
@@ -484,6 +500,7 @@ def admin_list_students(user=Depends(staff_user), db=Depends(get_db)):
 
 def _multi_boilerplates(t: ProgrammingTask) -> Dict[str, str]:
     fn = t.function_name or "solve"
+    inf = (t.input_format or "").lower()
     if fn == "two_sum":
         cpp_bp = (
             "class Solution {\npublic:\n"
@@ -497,18 +514,45 @@ def _multi_boilerplates(t: ProgrammingTask) -> Dict[str, str]:
             "        // TODO: Cài đặt thuật toán bằng HashMap O(N)\n"
             "        return new int[]{};\n    }\n}\n"
         )
-    else:
+    elif "list" not in inf and "int" in inf:
         cpp_bp = (
             f"class Solution {{\npublic:\n"
-            f"    int {fn}(vector<int>& nums, int target) {{\n"
+            f"    int {fn}(int n) {{\n"
             f"        // TODO: Cài đặt thuật toán tại đây\n"
-            f"        return -1;\n    }}\n}};\n"
+            f"        return 0;\n    }}\n}};\n"
         )
         java_bp = (
             f"class Solution {{\n"
-            f"    public int {fn}(int[] nums, int target) {{\n"
+            f"    public int {fn}(int n) {{\n"
             f"        // TODO: Cài đặt thuật toán tại đây\n"
-            f"        return -1;\n    }}\n}}\n"
+            f"        return 0;\n    }}\n}}\n"
+        )
+    elif "list" in inf and "," not in inf:
+        cpp_bp = (
+            f"class Solution {{\npublic:\n"
+            f"    int {fn}(vector<int>& nums) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return 0;\n    }}\n}};\n"
+        )
+        java_bp = (
+            f"class Solution {{\n"
+            f"    public int {fn}(int[] nums) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return 0;\n    }}\n}}\n"
+        )
+    else:
+        second = "k" if "k:" in inf else "target"
+        cpp_bp = (
+            f"class Solution {{\npublic:\n"
+            f"    int {fn}(vector<int>& nums, int {second}) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return 0;\n    }}\n}};\n"
+        )
+        java_bp = (
+            f"class Solution {{\n"
+            f"    public int {fn}(int[] nums, int {second}) {{\n"
+            f"        // TODO: Cài đặt thuật toán tại đây\n"
+            f"        return 0;\n    }}\n}}\n"
         )
     return {"python": t.boilerplate_code, "cpp": cpp_bp, "java": java_bp}
 
@@ -1066,6 +1110,33 @@ def add_teacher_care_note(req: CareNoteRequest, user=Depends(staff_user), db=Dep
         "risk_level_at_note": note.risk_level_at_note,
         "created_at": note.created_at.strftime("%Y-%m-%d %H:%M") if note.created_at else "",
     }
+
+
+@app.post("/api/teacher/tasks")
+def create_teacher_task(req: TaskCreateIn, user=Depends(staff_user), db=Depends(get_db)):
+    tid = f"TASK_CUSTOM_{uuid.uuid4().hex[:8].upper()}"
+    slug = f"{req.function_name.lower().replace('_', '-')}-{uuid.uuid4().hex[:6]}"
+    task = ProgrammingTask(
+        id=tid,
+        title=req.title.strip(),
+        slug=slug,
+        category=req.category.strip() or "Thuật toán",
+        difficulty=req.difficulty,
+        function_name=req.function_name.strip(),
+        description=req.description.strip(),
+        input_format=req.input_format.strip(),
+        output_format=req.output_format.strip(),
+        constraints=req.constraints.strip(),
+        boilerplate_code=req.boilerplate_code,
+        reference_solution=req.reference_solution,
+        standard_test_cases=json.dumps(req.standard_test_cases, ensure_ascii=False),
+        edge_case_hints=json.dumps(req.edge_case_hints or [], ensure_ascii=False),
+        hint_outline=json.dumps({"concept": [], "algorithm": [], "debug": []}, ensure_ascii=False),
+    )
+    db.add(task)
+    db.commit()
+    audit(db, RM, user.id, "TASK_CREATE", "task", task.id, after={"title": task.title, "function_name": task.function_name})
+    return {"success": True, "id": task.id, "title": task.title}
 
 
 @app.get("/api/teacher/export-checkins.csv")

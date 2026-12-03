@@ -21,6 +21,10 @@ log = logging.getLogger(__name__)
 
 TASK1_ID = "TASK_ALGO_BINARY_SEARCH_ROTATED"
 TASK2_ID = "TASK_ARRAY_TWO_SUM"
+TASK3_ID = "TASK_DP_CLIMB_STAIRS"
+TASK4_ID = "TASK_DP_MAX_SUBARRAY"
+TASK5_ID = "TASK_DP_HOUSE_ROBBER"
+TASK6_ID = "TASK_ARRAY_SUBARRAY_SUM_K"
 
 _T1_REFERENCE = """def search(nums: list, target: int) -> int:
     left, right = 0, len(nums) - 1
@@ -193,6 +197,197 @@ def _tasks():
                     "Thứ tự hai chỉ số trả về đã đúng yêu cầu đầu ra chưa?",
                     "Hàm có dùng cùng một phần tử hai lần khi target bằng hai lần một giá trị không?",
                 ],
+            },
+        ),
+        dict(
+            id=TASK3_ID,
+            title="Đếm số cách leo cầu thang (Climbing Stairs)",
+            slug="climbing-stairs",
+            category="Quy hoạch động (Dynamic Programming)",
+            difficulty="Easy",
+            function_name="climb_stairs",
+            description=(
+                "Một cầu thang có `n` bậc. Mỗi bước bạn có thể leo `1` hoặc `2` bậc.\n"
+                "Hãy viết hàm `climb_stairs(n)` trả về tổng số cách khác nhau để leo lên tới đỉnh cầu thang.\n\n"
+                "**Ràng buộc Sư phạm:**\n"
+                "- Độ phức tạp thời gian mong đợi: O(N), không gian O(1).\n"
+                "- Thiết kế tối thiểu 02 Test Case Biên (ví dụ n = 1, n = 2, n lớn)."
+            ),
+            input_format="n: int",
+            output_format="int (số cách leo cầu thang)",
+            constraints="1 <= n <= 45",
+            boilerplate_code=(
+                "def climb_stairs(n: int) -> int:\n"
+                "    # TODO: Cài đặt quy hoạch động O(N) thời gian, O(1) bộ nhớ\n"
+                "    pass\n"
+            ),
+            reference_solution=(
+                "def climb_stairs(n: int) -> int:\n"
+                "    if n <= 2:\n"
+                "        return max(1, n)\n"
+                "    a, b = 1, 2\n"
+                "    for _ in range(3, n + 1):\n"
+                "        a, b = b, a + b\n"
+                "    return b\n"
+            ),
+            standard_test_cases=[
+                {"input_args": {"n": 2}, "expected_output": 2, "edge_description": "Mẫu chuẩn: 2 bậc"},
+                {"input_args": {"n": 3}, "expected_output": 3, "edge_description": "Mẫu chuẩn: 3 bậc"},
+                {"input_args": {"n": 1}, "expected_output": 1, "hidden": True, "edge_description": "Ẩn: Biên n=1"},
+                {"input_args": {"n": 10}, "expected_output": 89, "hidden": True, "edge_description": "Ẩn: n=10"},
+                {"input_args": {"n": 30}, "expected_output": 1346269, "hidden": True, "is_complexity_test": True,
+                 "time_budget_ms": 5.0, "edge_description": "Ẩn: Kiểm thử O(N) với n=30 (tránh đệ quy thô)"},
+            ],
+            edge_case_hints=[
+                "Kiểm tra trường hợp nhỏ nhất: n = 1 -> Expected: 1",
+                "Kiểm tra n = 5 -> Expected: 8",
+                "Kiểm tra n = 20 -> Expected: 10946",
+            ],
+            hint_outline={
+                "concept": ["Để đứng ở bậc thứ i, bước ngay trước đó bạn có thể xuất phát từ những bậc nào?"],
+                "algorithm": ["Khởi tạo f(1)=1, f(2)=2 và cập nhật cuốn chiếu f(i)=f(i-1)+f(i-2)."],
+                "debug": ["Kiểm tra lại giá trị trả về khi n=1 và n=2; tránh đệ quy không nhớ gây quá thời gian."],
+            },
+        ),
+        dict(
+            id=TASK4_ID,
+            title="Tổng mảng con liên tiếp lớn nhất (Maximum Subarray – Kadane)",
+            slug="maximum-subarray-kadane",
+            category="Quy hoạch động (Dynamic Programming)",
+            difficulty="Medium",
+            function_name="max_subarray",
+            description=(
+                "Cho mảng số nguyên `nums` (có thể chứa số âm). Hãy tìm một mảng con liên tiếp (chứa ít nhất 1 phần tử) "
+                "có tổng lớn nhất và trả về tổng đó.\n\n"
+                "**Ràng buộc Sư phạm:**\n"
+                "- Độ phức tạp thời gian mong đợi: O(N) bằng thuật toán Kadane."
+            ),
+            input_format="nums: List[int]",
+            output_format="int (tổng lớn nhất)",
+            constraints="1 <= len(nums) <= 10^4; -10^4 <= nums[i] <= 10^4",
+            boilerplate_code=(
+                "def max_subarray(nums: list) -> int:\n"
+                "    # TODO: Cài đặt thuật toán Kadane O(N)\n"
+                "    pass\n"
+            ),
+            reference_solution=(
+                "def max_subarray(nums: list) -> int:\n"
+                "    cur = best = nums[0]\n"
+                "    for x in nums[1:]:\n"
+                "        cur = max(x, cur + x)\n"
+                "        best = max(best, cur)\n"
+                "    return best\n"
+            ),
+            standard_test_cases=[
+                {"input_args": {"nums": [-2, 1, -3, 4, -1, 2, 1, -5, 4]}, "expected_output": 6,
+                 "edge_description": "Mẫu chuẩn LeetCode 53"},
+                {"input_args": {"nums": [5, 4, -1, 7, 8]}, "expected_output": 23,
+                 "edge_description": "Mẫu chuẩn: Mảng dương chiếm ưu thế"},
+                {"input_args": {"nums": [-3, -2, -5, -1]}, "expected_output": -1, "hidden": True,
+                 "edge_description": "Ẩn: Toàn số âm"},
+                {"input_args": {"nums": [1]}, "expected_output": 1, "hidden": True,
+                 "edge_description": "Ẩn: 1 phần tử"},
+                {"input_args": {"nums": [1] * 3000}, "expected_output": 3000, "hidden": True,
+                 "is_complexity_test": True, "time_budget_ms": 40.0,
+                 "edge_description": "Ẩn: Kiểm thử hiệu năng O(N) với N = 3000"},
+            ],
+            edge_case_hints=[
+                "Mảng toàn số âm: nums = [-5, -2, -9] -> Expected: -2",
+                "Mảng chỉ có 1 phần tử âm: nums = [-7] -> Expected: -7",
+            ],
+            hint_outline={
+                "concept": ["Tại vị trí i, tổng mảng con kết thúc tại i nên nối tiếp trước đó hay bắt đầu lại từ nums[i]?"],
+                "algorithm": ["Duy trì cur = max(x, cur + x) và best = max(best, cur)."],
+                "debug": ["Nếu mảng toàn số âm, giá trị khởi tạo best = 0 sẽ sai; cần khởi tạo bằng nums[0]."],
+            },
+        ),
+        dict(
+            id=TASK5_ID,
+            title="Chọn dãy không kề có tổng lớn nhất (House Robber)",
+            slug="house-robber",
+            category="Quy hoạch động (Dynamic Programming)",
+            difficulty="Medium",
+            function_name="house_robber",
+            description=(
+                "Cho mảng số nguyên không âm `nums` biểu diễn giá trị tại mỗi ô. "
+                "Bạn không thể chọn hai phần tử đứng kề nhau. Hãy tính tổng giá trị lớn nhất có thể chọn được."
+            ),
+            input_format="nums: List[int]",
+            output_format="int (tổng lớn nhất)",
+            constraints="1 <= len(nums) <= 10^4; 0 <= nums[i] <= 10^4",
+            boilerplate_code=(
+                "def house_robber(nums: list) -> int:\n"
+                "    # TODO: Cài đặt quy hoạch động O(N)\n"
+                "    pass\n"
+            ),
+            reference_solution=(
+                "def house_robber(nums: list) -> int:\n"
+                "    prev2, prev1 = 0, 0\n"
+                "    for x in nums:\n"
+                "        prev2, prev1 = prev1, max(prev1, prev2 + x)\n"
+                "    return prev1\n"
+            ),
+            standard_test_cases=[
+                {"input_args": {"nums": [1, 2, 3, 1]}, "expected_output": 4, "edge_description": "Mẫu chuẩn: 1 + 3 = 4"},
+                {"input_args": {"nums": [2, 7, 9, 3, 1]}, "expected_output": 12, "edge_description": "Mẫu chuẩn: 2 + 9 + 1 = 12"},
+                {"input_args": {"nums": [5]}, "expected_output": 5, "hidden": True, "edge_description": "Ẩn: 1 phần tử"},
+                {"input_args": {"nums": [2, 1, 1, 2]}, "expected_output": 4, "hidden": True, "edge_description": "Ẩn: Chọn hai đầu mút"},
+            ],
+            edge_case_hints=[
+                "Mảng 1 phần tử: nums = [10] -> Expected: 10",
+                "Mảng toàn 0: nums = [0, 0, 0] -> Expected: 0",
+            ],
+            hint_outline={
+                "concept": ["Tại vị trí i, bạn có 2 lựa chọn: bỏ qua i (giữ dp[i-1]) hoặc chọn i (cộng dp[i-2] + nums[i])."],
+                "algorithm": ["Duy trì 2 biến prev2, prev1 và cập nhật tuần tự trong 1 vòng lặp."],
+                "debug": ["Thử trường hợp nums = [2, 1, 1, 2], đáp án phải là 4 chứ không phải 3."],
+            },
+        ),
+        dict(
+            id=TASK6_ID,
+            title="Đếm mảng con có tổng bằng K (Subarray Sum Equals K)",
+            slug="subarray-sum-equals-k",
+            category="Mảng cộng dồn & Hash Map",
+            difficulty="Medium",
+            function_name="subarray_sum",
+            description=(
+                "Cho mảng số nguyên `nums` (có thể chứa số âm và số 0) và số nguyên `k`. "
+                "Hãy đếm tổng số mảng con liên tiếp trong `nums` có tổng các phần tử đúng bằng `k`.\n\n"
+                "**Ràng buộc Sư phạm:**\n"
+                "- Độ phức tạp thời gian mong đợi: O(N) dùng Prefix Sum + Hash Map."
+            ),
+            input_format="nums: List[int], k: int",
+            output_format="int (số lượng mảng con)",
+            constraints="1 <= len(nums) <= 10^4; -1000 <= nums[i] <= 1000",
+            boilerplate_code=(
+                "def subarray_sum(nums: list, k: int) -> int:\n"
+                "    # TODO: Cài đặt Prefix Sum + Hash Map O(N)\n"
+                "    pass\n"
+            ),
+            reference_solution=(
+                "def subarray_sum(nums: list, k: int) -> int:\n"
+                "    cnt = {0: 1}\n"
+                "    cur = ans = 0\n"
+                "    for x in nums:\n"
+                "        cur += x\n"
+                "        ans += cnt.get(cur - k, 0)\n"
+                "        cnt[cur] = cnt.get(cur, 0) + 1\n"
+                "    return ans\n"
+            ),
+            standard_test_cases=[
+                {"input_args": {"nums": [1, 1, 1], "k": 2}, "expected_output": 2, "edge_description": "Mẫu chuẩn"},
+                {"input_args": {"nums": [1, 2, 3], "k": 3}, "expected_output": 2, "edge_description": "Mẫu chuẩn: [1,2] và [3]"},
+                {"input_args": {"nums": [1, -1, 0], "k": 0}, "expected_output": 3, "hidden": True, "edge_description": "Ẩn: Có số âm và số 0"},
+                {"input_args": {"nums": [0, 0, 0], "k": 0}, "expected_output": 6, "hidden": True, "edge_description": "Ẩn: Toàn số 0"},
+            ],
+            edge_case_hints=[
+                "Mảng có số âm: nums = [-1, -1, 1], k = 0 -> Expected: 1",
+                "Mảng có 1 phần tử bằng k: nums = [5], k = 5 -> Expected: 1",
+            ],
+            hint_outline={
+                "concept": ["Nếu tổng tiền tố tại j là S[j] và tại i là S[i], khi nào đoạn (i..j] có tổng bằng k?"],
+                "algorithm": ["Lưu tần suất xuất hiện của các tổng tiền tố vào bảng băm, khởi tạo {0: 1}."],
+                "debug": ["Đừng quên khởi tạo cnt[0] = 1 để đếm cả các mảng con bắt đầu từ chỉ số 0."],
             },
         ),
     ]
