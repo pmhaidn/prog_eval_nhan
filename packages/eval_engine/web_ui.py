@@ -136,6 +136,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="switchStudentMenu('ide')" class="btn-primary px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-code"></i> Vào Web IDE Thực hành</button>
+            <a href="/api/student/my-report.pdf" target="_blank" class="btn-soft px-4 py-2.5 text-xs flex items-center gap-2 text-[#D0372D] font-semibold"><i class="fa-solid fa-file-pdf"></i> Báo cáo PDF 6D</a>
             <button onclick="switchStudentMenu('survey')" class="btn-soft px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-[#B4703E]"></i> Phiếu Khảo sát T0–T2</button>
           </div>
         </div>
@@ -550,7 +551,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
 
       <div class="flex justify-end">
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <a id="rubricPdfLink" href="#" target="_blank" class="hidden btn-soft px-4 py-2 text-xs text-[#D0372D] font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>Tải Báo cáo PDF</a>
         <button onclick="closeRubricModal()" class="btn-soft px-4 py-2 text-xs">Đóng</button>
+      </div>
       </div>
     </div>
   </div>
@@ -639,9 +643,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         }
         const recSubs = document.getElementById('homeRecentSubs');
         if (Array.isArray(subs) && subs.length) {
-          recSubs.innerHTML = subs.slice(0, 5).map(s => `<div class="p-2.5 rounded-lg bg-[#F5F6F8] border border-[#E4E7EC] flex items-center justify-between">
-            <span class="font-medium text-[#171B26] truncate max-w-[180px]">${esc(s.task_title)}</span>
-            <span class="font-mono font-bold text-[11px] ${s.test_cases_passed_ratio >= 1 ? 'text-[#1E7B52]' : 'text-[#9A5A06]'}">${Math.round((s.test_cases_passed_ratio||0)*100)}%</span>
+          recSubs.innerHTML = subs.slice(0, 5).map(s => `<div class="p-2.5 rounded-lg bg-[#F5F6F8] border border-[#E4E7EC] flex items-center justify-between gap-2">
+            <span class="font-medium text-[#171B26] truncate max-w-[160px]">${esc(s.task_title)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-mono font-bold text-[11px] ${s.test_cases_passed_ratio >= 1 ? 'text-[#1E7B52]' : 'text-[#9A5A06]'}">${Math.round((s.test_cases_passed_ratio||0)*100)}%</span>
+              <a href="/api/student/export-pdf/${esc(s.id || s.submission_id)}" target="_blank" title="Tải báo cáo PDF" class="text-[#D0372D] hover:underline text-[11px] font-semibold"><i class="fa-solid fa-file-pdf"></i></a>
+            </div>
           </div>`).join('');
         }
       } catch(e) {}
@@ -1206,7 +1213,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
       const note = document.createElement('div'); note.className = 'text-[11px] text-[#5D6575] pt-1';
       note.textContent = 'Điểm tự động (' + (assessment.scoring_method || 'heuristic') + '), chờ giảng viên thẩm định.';
-      list.appendChild(note); modal.classList.remove('hidden');
+      list.appendChild(note);
+      const pdfA = document.getElementById('rubricPdfLink');
+      if (pdfA) {
+        if (data.submission_id) { pdfA.href = '/api/student/export-pdf/' + encodeURIComponent(data.submission_id); pdfA.classList.remove('hidden'); }
+        else { pdfA.classList.add('hidden'); }
+      }
+      modal.classList.remove('hidden');
     }
     function closeRubricModal() { document.getElementById('rubricResultModal').classList.add('hidden'); }
   </script>
@@ -1374,6 +1387,7 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
               <select id="crCourse" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1.5"><option value="">Mọi học phần</option></select>
               <button onclick="loadClassReport()" class="btn-primary px-3 py-1.5">Cập nhật</button>
               <a href="/api/teacher/class-report.csv" class="btn-soft px-3 py-1.5">Xuất CSV Lớp</a>
+              <a href="/api/teacher/class-report.pdf" target="_blank" class="btn-soft px-3 py-1.5 text-[#D0372D] font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>Xuất PDF Lớp</a>
             </div>
           </div>
           <div id="classSummaryCards" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-xs"></div>
@@ -1551,9 +1565,12 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
   <!-- Detail + review modal -->
   <div id="detailModal" class="fixed inset-0 bg-[#171B26]/50 backdrop-blur-[2px] z-50 hidden flex items-start justify-center p-4 overflow-y-auto">
     <div class="bg-white border border-[#E4E7EC] rounded-2xl max-w-5xl w-full p-6 my-6 text-xs shadow-xl">
-      <div class="flex items-center justify-between border-b border-[#EFF1F4] pb-3 mb-3">
+      <div class="flex items-center justify-between border-b border-[#EFF1F4] pb-3 mb-3 gap-2">
         <h3 id="dTitle" class="text-sm font-bold text-[#171B26]"></h3>
-        <button onclick="closeDetail()" class="text-[#5D6575] hover:text-[#171B26]"><i class="fa-solid fa-xmark text-base"></i></button>
+        <div class="flex items-center gap-2">
+          <a id="dStudentPdfLink" href="#" target="_blank" class="btn-soft px-2.5 py-1 text-[11px] text-[#D0372D] font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF Hồ sơ 6D</a>
+          <button onclick="closeDetail()" class="text-[#5D6575] hover:text-[#171B26]"><i class="fa-solid fa-xmark text-base"></i></button>
+        </div>
       </div>
       <div id="dBody" class="space-y-3"></div>
       <div class="mt-4 border-t border-[#EFF1F4] pt-3 bg-[#F5F6F8] p-3.5 rounded-xl">
@@ -1782,6 +1799,8 @@ TEACHER_HTML_TEMPLATE = """<!DOCTYPE html>
         lmHtml = '<div class="grid grid-cols-2 md:grid-cols-3 gap-2">' + (lm.dimensions || []).map(x => `<div class="bg-white p-2 rounded-lg border border-[#E4E7EC]"><div class="text-[10px] text-[#5D6575]">${esc(x.name)}</div><div class="font-bold">${esc(x.score ?? '—')} (${esc(x.level)})</div></div>`).join('') + '</div>';
       } catch(e) { lmHtml = '<i>Không tải được mô hình 6D</i>'; }
       document.getElementById('dTitle').textContent = d.student_id + ' – ' + d.student_name + ' • ' + d.task_title + ' (lần ' + d.attempt_number + ')';
+      const spdf = document.getElementById('dStudentPdfLink');
+      if (spdf) spdf.href = '/api/teacher/student-report/' + encodeURIComponent(d.student_id) + '.pdf';
       const ex = d.execution || {};
       const tests = (ex.standard_results || []).map(t => '<div>' + (t.hidden ? 'Test ẩn' : 'Test') + ' #' + esc(t.test_index) + ': ' + (t.passed ? '✓' : '✗') +
         (t.hidden ? '' : ' in=' + esc(JSON.stringify(t.input_args)) + ' exp=' + esc(JSON.stringify(t.expected_output)) + ' got=' + esc(JSON.stringify(t.actual_output))) +

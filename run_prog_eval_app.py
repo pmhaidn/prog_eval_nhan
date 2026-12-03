@@ -61,7 +61,9 @@ from packages.eval_engine.rubric_evaluator import RubricEvaluator
 from packages.eval_engine.db_seeder import seed_database
 from packages.eval_engine.ai_dependency_detector import AIDependencyDetector
 from packages.eval_engine.code_tracing_engine import CodeTracingEngine
-from packages.eval_engine.report_generator import ReportUnavailable, generate_student_competency_pdf
+from packages.eval_engine.report_generator import (
+    ReportUnavailable, generate_class_report_pdf, generate_student_competency_pdf, generate_student_overall_pdf,
+)
 from packages.eval_engine import ai_assistant, telemetry
 from packages.eval_engine.agreement import agreement_report
 
@@ -1297,6 +1299,23 @@ def api_export_class_report_csv(
     text = rx.to_csv(rows, cols, pseudonymize_columns=["participant_id"])
     return rx.csv_response(text, "spss_prog_eval_class_report.csv")
 
+
+@app.get("/api/teacher/class-report.pdf")
+def export_class_report_pdf(
+    course_id: Optional[int] = Query(None),
+    study_group: Optional[str] = Query(None),
+    user=Depends(staff_user),
+    db=Depends(get_db),
+):
+    rep = class_report_data(db, course_id=course_id, study_group=study_group)
+    try:
+        pdf_bytes = generate_class_report_pdf(rep)
+    except ReportUnavailable as e:
+        raise HTTPException(503, str(e))
+    audit(db, RM, user.id, "EXPORT_CLASS_PDF", "export", None)
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Bao_Cao_Lop_TN_DC.pdf"'})
+
 @app.get("/api/teacher/summary")
 def get_teacher_summary(user=Depends(staff_user), db=Depends(get_db)):
     subs = db.query(Submission).all()
@@ -1590,17 +1609,7 @@ def export_codebook(user=Depends(staff_user)):
 # PDF report
 # ------------------------------------------------------------------------------
 
-@app.get("/api/teacher/export-pdf/{sub_id}")
-def export_submission_pdf(sub_id: str, user=Depends(staff_user), db=Depends(get_db)):
-    """Báo cáo PDF A4 cho MỘT bài nộp thật (id bài nộp, mã sinh viên -> bài mới nhất, hoặc 'latest'). Không có -> 404."""
-    q = db.query(Submission)
-    if sub_id == "latest":
-        sub = q.order_by(Submission.created_at.desc()).first()
-    else:
-        sub = (q.filter((Submission.id == sub_id) | (Submission.student_id == sub_id))
-               .order_by(Submission.created_at.desc()).first())
-    if not sub:
-        raise HTTPException(404, "Không tìm thấy bài nộp.")
+def _build_submission_pdf_bytes(sub: Submission, db) -> bytes:
     scores = _loads(sub.rubric_scores, {})
     vals = [v for v in scores.values() if isinstance(v, (int, float))]
     tel = _loads(sub.telemetry_json, {})
@@ -1617,8 +1626,8 @@ def export_submission_pdf(sub_id: str, user=Depends(staff_user), db=Depends(get_
         "edge_passed_ratio": sub.edge_tests_passed_ratio if sub.edge_tests_passed_ratio is not None else 0.0,
         "min_edge_tests": PedagogicalRuleGuard.min_edge_tests(),
         "execution_time_ms": sub.execution_time_ms or 0.0,
-        "self_edit_ratio": sub.student_self_edit_ratio,          # already 0..1 (or None)
-        "ai_similarity": sub.ai_similarity or 0.0,               # already 0..1
+        "self_edit_ratio": sub.student_self_edit_ratio,
+        "ai_similarity": sub.ai_similarity or 0.0,
         "ai_dependency_flag": bool(tel.get("ai_dependency_flag")),
         "code_tracing_passed": bool(sub.code_tracing_passed),
         "affective_state": sub.affective_state, "time_on_task_s": sub.debug_duration_sec,
@@ -1631,14 +1640,91 @@ def export_submission_pdf(sub_id: str, user=Depends(staff_user), db=Depends(get_
         "behavior_profile": behavior_profile(db, sub.student_id),
         "allow_ai_narrative": True,
     }
+    return generate_student_competency_pdf(data)
+
+
+def _build_student_overall_pdf_bytes(student: User, db) -> bytes:
+    lm = build_learner_model_6d(db, student.id)
+    sk = skills_progress(db, student.id)
+    bh = behavior_profile(db, student.id)
+    subs_count = db.query(Submission).filter(Submission.student_id == str(student.id)).count()
+    enr = enrollment_of(db, RM, student.id)
+    grp = ("Thực nghiệm (TN)" if enr.study_group == "EXPERIMENTAL" else "Đối chứng (ĐC)") if enr else "—"
+    return generate_student_overall_pdf({
+        "student_id": student.id,
+        "student_name": student.full_name or student.username,
+        "submissions_count": subs_count,
+        "study_group_label": grp,
+        "dimensions": lm.get("dimensions", []),
+        "needs": lm.get("needs", []),
+        "skills": sk.get("skills", []),
+        "behavior": bh,
+    })
+
+
+@app.get("/api/teacher/export-pdf/{sub_id}")
+def export_submission_pdf(sub_id: str, user=Depends(staff_user), db=Depends(get_db)):
+    """Báo cáo PDF A4 cho MỘT bài nộp thật (id bài nộp, mã sinh viên -> bài mới nhất, hoặc 'latest'). Không có -> 404."""
+    q = db.query(Submission)
+    if sub_id == "latest":
+        sub = q.order_by(Submission.created_at.desc()).first()
+    else:
+        sub = (q.filter((Submission.id == sub_id) | (Submission.student_id == sub_id))
+               .order_by(Submission.created_at.desc()).first())
+    if not sub:
+        raise HTTPException(404, "Không tìm thấy bài nộp.")
     try:
-        pdf_bytes = generate_student_competency_pdf(data)
+        pdf_bytes = _build_submission_pdf_bytes(sub, db)
     except ReportUnavailable as e:
         raise HTTPException(503, str(e))
     audit(db, RM, user.id, "EXPORT_PDF", "submission", sub.id)
     safe_name = "".join(ch for ch in str(sub.id) if ch.isalnum() or ch in "_-")
     return Response(content=pdf_bytes, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="Bao_Cao_Nang_Luc_{safe_name}.pdf"'})
+
+
+@app.get("/api/student/export-pdf/{sub_id}")
+def export_student_submission_pdf(sub_id: str, user=Depends(current_user), db=Depends(get_db)):
+    sub = db.query(Submission).filter(Submission.id == sub_id).first()
+    if not sub:
+        raise HTTPException(404, "Không tìm thấy bài nộp.")
+    if str(sub.student_id) != str(user.id):
+        raise HTTPException(403, "Bạn chỉ có thể tải báo cáo bài nộp của chính mình.")
+    try:
+        pdf_bytes = _build_submission_pdf_bytes(sub, db)
+    except ReportUnavailable as e:
+        raise HTTPException(503, str(e))
+    safe_name = "".join(ch for ch in str(sub.id) if ch.isalnum() or ch in "_-")
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="Bao_Cao_Bai_Nop_{safe_name}.pdf"'})
+
+
+@app.get("/api/student/my-report.pdf")
+def export_my_overall_pdf(user=Depends(current_user), db=Depends(get_db)):
+    student = db.query(User).filter(User.id == user.id).first()
+    if not student:
+        raise HTTPException(404, "Không tìm thấy tài khoản.")
+    try:
+        pdf_bytes = _build_student_overall_pdf_bytes(student, db)
+    except ReportUnavailable as e:
+        raise HTTPException(503, str(e))
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Bao_Cao_Ho_So_6D.pdf"'})
+
+
+@app.get("/api/teacher/student-report/{student_id}.pdf")
+def export_teacher_student_overall_pdf(student_id: str, user=Depends(staff_user), db=Depends(get_db)):
+    student = db.query(User).filter(User.id == student_id).first()
+    if not student:
+        raise HTTPException(404, "Không tìm thấy sinh viên.")
+    try:
+        pdf_bytes = _build_student_overall_pdf_bytes(student, db)
+    except ReportUnavailable as e:
+        raise HTTPException(503, str(e))
+    audit(db, RM, user.id, "EXPORT_STUDENT_PDF", "student", student.id)
+    safe_name = "".join(ch for ch in str(student.id) if ch.isalnum() or ch in "_-")
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="Ho_So_6D_{safe_name}.pdf"'})
 
 
 # ------------------------------------------------------------------------------

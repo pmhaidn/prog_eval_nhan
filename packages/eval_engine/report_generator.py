@@ -426,3 +426,168 @@ def generate_student_competency_pdf(submission_data: Dict[str, Any]) -> bytes:
     out = buffer.getvalue()
     buffer.close()
     return out
+
+
+def _init_pdf_styles(title: str):
+    if not HAS_REPORTLAB:
+        raise ReportUnavailable("reportlab chưa được cài đặt")
+    font, font_bold = register_unicode_font(str(PROJECT_ROOT))
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36, title=title)
+    styles = getSampleStyleSheet()
+
+    def ps(name, **kw):
+        base = dict(parent=styles['Normal'], fontName=font, fontSize=9.5, leading=13.5,
+                    textColor=colors.HexColor('#334155'), alignment=TA_LEFT)
+        base.update(kw)
+        return ParagraphStyle(name, **base)
+
+    s = {
+        "title": ps('DocTitle', fontName=font_bold, fontSize=15, leading=20, textColor=colors.HexColor('#1E293B'), alignment=TA_CENTER),
+        "sub": ps('DocSub', fontSize=9.5, leading=13, textColor=colors.HexColor('#64748B'), alignment=TA_CENTER),
+        "sec": ps('SecHead', fontName=font_bold, fontSize=11.5, leading=15, textColor=colors.HexColor('#1D4ED8'), spaceBefore=10, spaceAfter=5),
+        "body": ps('DocBody'),
+        "bold": ps('BoldLabel', fontName=font_bold, textColor=colors.HexColor('#1E293B')),
+        "grid": TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+                            ('TOPPADDING', (0, 0), (-1, -1), 3.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5)]),
+    }
+    return buffer, doc, s
+
+
+def generate_student_overall_pdf(data: Dict[str, Any]) -> bytes:
+    """Tạo PDF A4 Báo cáo Tổng hợp Năng lực & Mô hình Người học 6D của sinh viên."""
+    buffer, doc, s = _init_pdf_styles("Báo cáo tổng hợp năng lực sinh viên")
+    E = escape_para
+    P = lambda txt: Paragraph(E(txt), s["body"])
+    B = lambda txt: Paragraph(f"<b>{E(txt)}</b>", s["bold"])
+
+    el = [
+        P("TRƯỜNG ĐẠI HỌC SƯ PHẠM - ĐẠI HỌC ĐÀ NẴNG"),
+        Paragraph(E("BÁO CÁO TỔNG HỢP NĂNG LỰC & MÔ HÌNH NGƯỜI HỌC 6 CHIỀU"), s["title"]),
+        Paragraph(E(f"Khung chuẩn: PROG-COMP-AI-SPTH-2026 • Ngày xuất: {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}"), s["sub"]),
+        Spacer(1, 8),
+        HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#3B82F6'), spaceAfter=10),
+    ]
+
+    info = [
+        [B("Mã sinh viên:"), P(data.get("student_id")), B("Họ và tên:"), P(data.get("student_name"))],
+        [B("Số lượt nộp:"), P(str(data.get("submissions_count") or 0)), B("Nhóm TN/ĐC:"), P(data.get("study_group_label") or "—")],
+    ]
+    t = Table(info, colWidths=[95, 165, 95, 165])
+    t.setStyle(s["grid"])
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC'))]))
+    el += [t, Spacer(1, 10)]
+
+    # 1. 6D Learner Model
+    el.append(Paragraph(E("1. MÔ HÌNH NGƯỜI HỌC 6 CHIỀU (THANG 0 – 100)"), s["sec"]))
+    rows = [[B("Chiều năng lực"), B("Điểm"), B("Đánh giá")]]
+    for dim in data.get("dimensions") or []:
+        sc = dim.get("score")
+        rows.append([P(dim.get("name")), B(str(sc) if sc is not None else "—"), P(dim.get("level") or "—")])
+    t = Table(rows, colWidths=[280, 90, 150])
+    t.setStyle(s["grid"])
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#EFF6FF'))]))
+    el += [t, Spacer(1, 10)]
+
+    # 2. Skill Mastery
+    el.append(Paragraph(E("2. TIẾN ĐỘ LÀM CHỦ KỸ NĂNG THUẬT TOÁN (BKT & LEITNER)"), s["sec"]))
+    skills = data.get("skills") or []
+    if skills:
+        rows = [[B("Kỹ năng"), B("Mức thành thạo"), B("Hộp Leitner"), B("Số lần luyện")]]
+        for sk in skills:
+            rows.append([P(sk.get("skill_name") or sk.get("skill_key")),
+                         B(f"{round(float(sk.get('mastery_prob', 0.2)) * 100)}%"),
+                         P(f"Hộp {sk.get('box', 1)}"), P(str(sk.get("attempts", 0)))])
+        t = Table(rows, colWidths=[230, 100, 95, 95])
+        t.setStyle(s["grid"])
+        t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F5F3FF'))]))
+        el.append(t)
+    else:
+        el.append(P("Chưa có dữ liệu kỹ năng (hãy nộp bài đầu tiên trên Web IDE)."))
+    el.append(Spacer(1, 10))
+
+    # 3. Behavior Profile
+    bh = data.get("behavior") or {}
+    el.append(Paragraph(E(f"3. CHỈ SỐ HÀNH VI IDE 30 NGÀY (TB: {bh.get('average_score') if bh.get('average_score') is not None else '—'}/100)"), s["sec"]))
+    metrics = (bh.get("metrics") or {}).values()
+    if metrics:
+        rows = [[B("Chỉ số hành vi"), B("Điểm (/100)"), B("Chi tiết")]]
+        for m in metrics:
+            rows.append([P(m.get("label")), B(str(m.get("score")) if m.get("score") is not None else "—"), P(m.get("detail") or "")])
+        t = Table(rows, colWidths=[180, 80, 260])
+        t.setStyle(s["grid"])
+        t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#FEF3C7'))]))
+        el.append(t)
+    el.append(Spacer(1, 10))
+
+    # 4. Needs / Recommendations
+    needs = data.get("needs") or []
+    el.append(Paragraph(E("4. KHUYẾN NGHỊ RÈN LUYỆN CÁ NHÂN HÓA"), s["sec"]))
+    if needs:
+        for n in needs:
+            el.append(P(f"• [{str(n.get('priority', '')).upper()}] {n.get('title', '')}"))
+    else:
+        el.append(P("• Duy trì nhịp độ luyện tập hiện tại và tiếp tục tự thiết kế test biên đa dạng."))
+
+    doc.build(el)
+    out = buffer.getvalue()
+    buffer.close()
+    return out
+
+
+def generate_class_report_pdf(data: Dict[str, Any]) -> bytes:
+    """Tạo PDF A4 Báo cáo Tổng hợp Lớp & So sánh Nhóm Thực nghiệm (TN) / Đối chứng (ĐC)."""
+    buffer, doc, s = _init_pdf_styles("Báo cáo tổng hợp lớp TN/ĐC")
+    E = escape_para
+    P = lambda txt: Paragraph(E(txt), s["body"])
+    B = lambda txt: Paragraph(f"<b>{E(txt)}</b>", s["bold"])
+
+    el = [
+        Paragraph(E("BÁO CÁO TỔNG HỢP LỚP & SO SÁNH THỰC NGHIỆM (TN / ĐC)"), s["title"]),
+        Paragraph(E(f"Khung chuẩn: PROG-COMP-AI-SPTH-2026 • Ngày xuất: {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}"), s["sub"]),
+        Spacer(1, 8),
+        HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#3B82F6'), spaceAfter=10),
+    ]
+
+    summary = data.get("summary") or {}
+    exp = summary.get("experimental") or {}
+    ctrl = summary.get("control") or {}
+    el.append(Paragraph(E("1. TỔNG HỢP SO SÁNH NHÓM THỰC NGHIỆM (TN) VÀ ĐỐI CHỨNG (ĐC)"), s["sec"]))
+    sum_rows = [
+        [B("Nhóm"), B("Số SV"), B("Lượt nộp"), B("Rubric TB"), B("Test chuẩn TB"), B("Test biên TB")],
+        [B("Thực nghiệm (TN)"), P(str(exp.get("students_count", 0))), P(str(exp.get("submissions_count", 0))),
+         B(str(exp.get("avg_rubric_score") if exp.get("avg_rubric_score") is not None else "—")),
+         P(_pct(exp.get("avg_tests_passed_ratio"))), P(str(exp.get("avg_edge_tests") if exp.get("avg_edge_tests") is not None else "—"))],
+        [B("Đối chứng (ĐC)"), P(str(ctrl.get("students_count", 0))), P(str(ctrl.get("submissions_count", 0))),
+         B(str(ctrl.get("avg_rubric_score") if ctrl.get("avg_rubric_score") is not None else "—")),
+         P(_pct(ctrl.get("avg_tests_passed_ratio"))), P(str(ctrl.get("avg_edge_tests") if ctrl.get("avg_edge_tests") is not None else "—"))],
+    ]
+    t = Table(sum_rows, colWidths=[125, 55, 65, 85, 95, 95])
+    t.setStyle(s["grid"])
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#EFF6FF'))]))
+    el += [t, Spacer(1, 12)]
+
+    el.append(Paragraph(E("2. BẢNG KẾT QUẢ CHI TIẾT TỪNG SINH VIÊN"), s["sec"]))
+    rows = [[B("Sinh viên"), B("Nhóm"), B("Nộp/Đạt"), B("Biên TB"), B("Rubric TB"), B("Xếp loại")]]
+    for r in data.get("rows") or []:
+        grp = "TN" if r.get("study_group") == "EXPERIMENTAL" else ("ĐC" if r.get("study_group") == "CONTROL" else "—")
+        rows.append([
+            P(f"{r.get('full_name', '')} ({r.get('username', '')})"),
+            P(grp),
+            P(f"{r.get('submissions_count', 0)}/{r.get('tasks_passed', 0)}"),
+            P(str(r.get("avg_edge_tests") if r.get("avg_edge_tests") is not None else "—")),
+            B(str(r.get("avg_rubric_score") if r.get("avg_rubric_score") is not None else "—")),
+            P((r.get("rank") or {}).get("label") or "—"),
+        ])
+    if len(rows) == 1:
+        el.append(P("Chưa có dữ liệu sinh viên trong lớp."))
+    else:
+        t = Table(rows, colWidths=[175, 45, 65, 65, 70, 100])
+        t.setStyle(s["grid"])
+        t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F8FAFC'))]))
+        el.append(t)
+
+    doc.build(el)
+    out = buffer.getvalue()
+    buffer.close()
+    return out
