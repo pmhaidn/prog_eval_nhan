@@ -42,6 +42,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .tab-pill { padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--muted); transition: all .15s; cursor: pointer; }
     .tab-pill.active { background: var(--primary); color: #fff; }
     .tab-pill:not(.active):hover { background: var(--primary-50); color: var(--ink); }
+    .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); transition: all .15s; text-align: left; cursor: pointer; }
+    .nav-item:hover { background: var(--primary-50); color: var(--ink); }
+    .nav-item.active { background: var(--primary); color: #fff; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -83,10 +86,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <!-- Right Controls -->
     <div class="flex items-center gap-2.5">
-      <div class="hidden md:flex items-center gap-1 bg-[#F5F6F8] p-1 rounded-xl border border-[#E4E7EC]">
-        <button type="button" onclick="switchHomeView('home')" data-home="home" class="tab-pill active"><i class="fa-solid fa-house mr-1"></i>Tổng quan</button>
-        <button type="button" onclick="switchHomeView('ide')" data-home="ide" class="tab-pill"><i class="fa-solid fa-code mr-1"></i>Web IDE</button>
-      </div>
       <button id="aiAssistantBtn" onclick="openAiAssistantModal()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FBF4EE] text-[#93562C] border border-[#EBD5C3] hover:bg-[#F5E6D8] transition flex items-center gap-1.5">
         <i class="fa-solid fa-robot"></i> Hỏi AI Socratic
       </button>
@@ -103,168 +102,95 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
   </header>
 
-  <!-- STUDENT OVERVIEW DASHBOARD (Default Home View) -->
-  <section id="studentHomeView" class="flex-1 p-5 max-w-[1400px] w-full mx-auto space-y-5">
-    <div class="card p-6 flex flex-wrap items-center justify-between gap-4 bg-white">
-      <div>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF4EE] text-[#B4703E] border border-[#EBD5C3]">KHÔNG GIAN HỌC TẬP &amp; THỰC NGHIỆM</span>
-        <h2 class="text-xl font-bold text-[#171B26] mt-2">Xin chào, <span id="homeWelcomeName">bạn</span></h2>
-        <p class="text-xs text-[#5D6575] mt-1">Chọn một bài toán bên dưới để mở trình soạn thảo Python 3.11, thiết kế test biên và nhận phản hồi từ hệ thống.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="switchHomeView('ide')" class="btn-primary px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-code"></i> Vào Web IDE Thực hành</button>
-        <button onclick="switchHomeView('ide'); switchIdeTab('survey');" class="btn-soft px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-[#B4703E]"></i> Phiếu Khảo sát T0–T2</button>
-      </div>
-    </div>
+  <!-- APP SHELL: LEFT SIDEBAR + MAIN WORKSPACE (adapt-learning style) -->
+  <div class="flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
+    <aside class="w-full lg:w-60 bg-white border-b lg:border-b-0 lg:border-r border-[#E4E7EC] p-3.5 flex lg:flex-col gap-1 overflow-x-auto flex-shrink-0">
+      <div class="hidden lg:block px-3 py-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Học tập</div>
+      <button type="button" onclick="switchStudentMenu('home')" data-menu="home" class="nav-item active"><i class="fa-solid fa-house w-4"></i> Tổng quan</button>
+      <button type="button" onclick="switchStudentMenu('ide')" data-menu="ide" class="nav-item"><i class="fa-solid fa-code w-4"></i> Thực hành Web IDE</button>
+      <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Năng lực &amp; Luyện tập</div>
+      <button type="button" onclick="switchStudentMenu('skills')" data-menu="skills" class="nav-item"><i class="fa-solid fa-layer-group w-4"></i> Kỹ năng &amp; Hành vi</button>
+      <div class="hidden lg:block px-3 pt-3 pb-1 text-[10.5px] font-bold text-[#98A0AE] uppercase tracking-wider">Nghiên cứu &amp; Hồ sơ</div>
+      <button type="button" onclick="switchStudentMenu('survey')" data-menu="survey" class="nav-item"><i class="fa-solid fa-clipboard-list w-4"></i> Phiếu Tự đánh giá</button>
+      <button type="button" onclick="switchStudentMenu('profile')" data-menu="profile" class="nav-item"><i class="fa-solid fa-id-card w-4"></i> Hồ sơ Người học (6D)</button>
+    </aside>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Lượt đã nộp</span><p id="homeStatSubs" class="text-2xl font-bold text-[#171B26] mt-1">0</p></div>
-      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Điểm hành vi (30 ngày)</span><p id="homeStatBh" class="text-2xl font-bold text-[#1E7B52] mt-1">—</p></div>
-      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Kỹ năng đã luyện</span><p id="homeStatSkills" class="text-2xl font-bold text-[#1F2537] mt-1">0</p></div>
-      <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Ôn tập đến hạn</span><p id="homeStatDue" class="text-2xl font-bold text-[#9A5A06] mt-1">0</p></div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div class="lg:col-span-8 card p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-[#171B26]">Danh sách Bài toán Lập trình</h3>
-          <span class="text-xs text-[#5D6575]">Chuẩn PROG-COMP-AI-SPTH-2026</span>
-        </div>
-        <div id="homeTasksGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </div>
-
-      <div class="lg:col-span-4 space-y-4">
-        <div class="card p-5 space-y-2.5">
-          <h3 class="text-sm font-bold text-[#171B26]">Gợi ý Tiếp theo</h3>
-          <div id="homeRecommendedBox" class="text-xs text-[#5D6575]">Đang tải gợi ý...</div>
-        </div>
-        <div class="card p-5 space-y-2.5">
-          <h3 class="text-sm font-bold text-[#171B26]">Lịch sử Nộp bài Gần đây</h3>
-          <div id="homeRecentSubs" class="space-y-2 text-xs text-[#5D6575]">Chưa có lượt nộp bài nào.</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Main IDE Workspace (Hidden until user opens IDE or /ide) -->
-  <main id="ideWorkspaceView" class="hidden flex-1 grid grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
-
-    <!-- LEFT COLUMN: Problem, Skills, Survey, Profile (5 cols) -->
-    <div class="col-span-12 lg:col-span-5 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto pr-0.5">
-
-      <!-- Segmented Navigation -->
-      <div class="card p-1.5 flex flex-wrap gap-1 bg-white">
-        <button type="button" onclick="switchIdeTab('problem')" data-tab="problem" class="tab-pill active flex-1">Đề bài &amp; Biên</button>
-        <button type="button" onclick="switchIdeTab('skills')" data-tab="skills" class="tab-pill flex-1">Kỹ năng &amp; Hành vi</button>
-        <button type="button" onclick="switchIdeTab('survey')" data-tab="survey" class="tab-pill flex-1">Khảo sát T0–T2</button>
-        <button type="button" onclick="switchIdeTab('profile')" data-tab="profile" class="tab-pill flex-1">Hồ sơ 6D</button>
-      </div>
-
-      <!-- TAB 1: PROBLEM -->
-      <div id="ideTab-problem" class="flex flex-col gap-3.5 flex-1">
-        <div class="card p-4">
-          <label class="block text-[11px] font-bold text-[#5D6575] uppercase tracking-wider mb-1.5">Bài toán Lập trình</label>
-          <select id="taskSelect" onchange="loadTask(this.value)" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2 text-sm text-[#171B26] font-semibold focus:outline-none focus:border-[#1F2537]"></select>
-        </div>
-
-        <div class="card p-5 flex-1 flex flex-col">
-          <div class="flex items-center justify-between mb-2.5">
-            <span id="taskCategory" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F1F3F7] text-[#1F2537]">Thuật toán</span>
-            <span id="taskDifficulty" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFF4E0] text-[#9A5A06]">Medium</span>
+    <div class="flex-1 min-w-0">
+      <!-- VIEW 1: OVERVIEW DASHBOARD -->
+      <section id="studentHomeView" class="p-5 space-y-5">
+        <div class="card p-6 flex flex-wrap items-center justify-between gap-4 bg-white">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FBF4EE] text-[#B4703E] border border-[#EBD5C3]">KHÔNG GIAN HỌC TẬP &amp; THỰC NGHIỆM</span>
+            <h2 class="text-xl font-bold text-[#171B26] mt-2">Xin chào, <span id="homeWelcomeName">bạn</span></h2>
+            <p class="text-xs text-[#5D6575] mt-1">Chọn một bài toán bên dưới để mở trình soạn thảo Python 3.11, thiết kế test biên và nhận phản hồi từ hệ thống.</p>
           </div>
-          <h2 id="taskTitle" class="text-lg font-bold text-[#171B26] mb-3">Tìm kiếm trong mảng xoay vòng</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchStudentMenu('ide')" class="btn-primary px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-code"></i> Vào Web IDE Thực hành</button>
+            <button onclick="switchStudentMenu('survey')" class="btn-soft px-4 py-2.5 text-xs flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-[#B4703E]"></i> Phiếu Khảo sát T0–T2</button>
+          </div>
+        </div>
 
-          <div class="text-[#353B48] text-sm space-y-3 leading-relaxed border-t border-[#EFF1F4] pt-3">
-            <div id="taskDesc" class="whitespace-pre-line">Đang tải...</div>
-            <div class="bg-[#F5F6F8] rounded-xl p-3.5 border border-[#E4E7EC] text-xs space-y-2">
-              <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-to-bracket text-[#1F2537] mr-1"></i> Đầu vào:</p><p id="taskInputFmt" class="font-mono text-[#171B26]"></p></div>
-              <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-from-bracket text-[#1E7B52] mr-1"></i> Đầu ra:</p><p id="taskOutputFmt" class="font-mono text-[#171B26]"></p></div>
-              <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-shield-halved text-[#B4703E] mr-1"></i> Ràng buộc:</p><p id="taskConstraints" class="font-mono text-[#171B26]"></p></div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+          <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Lượt đã nộp</span><p id="homeStatSubs" class="text-2xl font-bold text-[#171B26] mt-1">0</p></div>
+          <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Điểm hành vi (30 ngày)</span><p id="homeStatBh" class="text-2xl font-bold text-[#1E7B52] mt-1">—</p></div>
+          <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Kỹ năng đã luyện</span><p id="homeStatSkills" class="text-2xl font-bold text-[#1F2537] mt-1">0</p></div>
+          <div class="card p-4"><span class="text-xs text-[#5D6575] font-medium">Ôn tập đến hạn</span><p id="homeStatDue" class="text-2xl font-bold text-[#9A5A06] mt-1">0</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[#171B26]">Danh sách Bài toán Lập trình</h3>
+              <span class="text-xs text-[#5D6575]">Chuẩn PROG-COMP-AI-SPTH-2026</span>
+            </div>
+            <div id="homeTasksGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <div class="lg:col-span-4 space-y-4">
+            <div class="card p-5 space-y-2.5">
+              <h3 class="text-sm font-bold text-[#171B26]">Gợi ý Tiếp theo</h3>
+              <div id="homeRecommendedBox" class="text-xs text-[#5D6575]">Đang tải gợi ý...</div>
+            </div>
+            <div class="card p-5 space-y-2.5">
+              <h3 class="text-sm font-bold text-[#171B26]">Lịch sử Nộp bài Gần đây</h3>
+              <div id="homeRecentSubs" class="space-y-2 text-xs text-[#5D6575]">Chưa có lượt nộp bài nào.</div>
             </div>
           </div>
-
-          <div class="mt-4 border-t border-[#EFF1F4] pt-3">
-            <h3 class="text-xs font-bold text-[#9A5A06] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <i class="fa-solid fa-lightbulb"></i> Gợi ý Kiểm thử Biên (Edge Cases)
-            </h3>
-            <ul id="edgeHintsList" class="space-y-1.5 text-xs text-[#353B48] list-disc list-inside"></ul>
-          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- TAB 2: SKILLS & BEHAVIOR -->
-      <div id="ideTab-skills" class="hidden flex-col gap-3.5">
-        <div class="card p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-[#171B26]">Hồ sơ Hành vi Lập trình (30 ngày)</h3>
-            <span id="bhAvgBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F1F3F7] text-[#1F2537]">—</span>
+      <!-- VIEW 2: WEB IDE WORKSPACE -->
+      <main id="ideWorkspaceView" class="hidden grid grid-cols-12 gap-4 p-4">
+        <div class="col-span-12 lg:col-span-5 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto pr-0.5">
+          <div class="card p-4">
+            <label class="block text-[11px] font-bold text-[#5D6575] uppercase tracking-wider mb-1.5">Bài toán Lập trình</label>
+            <select id="taskSelect" onchange="loadTask(this.value)" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2 text-sm text-[#171B26] font-semibold focus:outline-none focus:border-[#1F2537]"></select>
           </div>
-          <div id="studentBehaviorList" class="space-y-2.5 text-xs"></div>
-        </div>
-        <div class="card p-5 space-y-3">
-          <h3 class="text-sm font-bold text-[#171B26]">Bản đồ Kỹ năng &amp; Ôn tập Leitner</h3>
-          <div id="studentSkillsList" class="space-y-2 text-xs"></div>
-          <div id="studentNextRec" class="hidden p-3 rounded-xl bg-[#FBF4EE] border border-[#EBD5C3] text-xs"></div>
-        </div>
-      </div>
 
-      <!-- TAB 3: 3-WAVE SURVEY -->
-      <div id="ideTab-survey" class="hidden flex-col gap-3.5">
-        <div class="card p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-[#171B26]">Phiếu Tự đánh giá Thực nghiệm</h3>
-            <select id="surveyWaveSelect" onchange="loadStudentSurvey(this.value)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1 text-xs font-semibold">
-              <option value="T0">T0 · Đầu thực nghiệm</option>
-              <option value="T1">T1 · Giữa thực nghiệm</option>
-              <option value="T2">T2 · Cuối thực nghiệm</option>
-            </select>
-          </div>
-          <p id="surveyWaveDesc" class="text-xs text-[#5D6575]"></p>
-          <div id="surveyItemsBox" class="space-y-3 text-xs"></div>
-          <div class="flex items-center justify-between pt-2 border-t border-[#EFF1F4]">
-            <span id="surveyStatusMsg" class="text-xs font-semibold text-[#1E7B52]"></span>
-            <button type="button" onclick="submitStudentSurvey()" class="btn-primary px-4 py-2 text-xs">Nộp phiếu khảo sát</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 4: 6D PROFILE -->
-      <div id="ideTab-profile" class="hidden flex-col gap-3.5">
-        <div class="card p-5 space-y-3 text-xs">
-          <h3 class="text-sm font-bold text-[#171B26]">Thông tin Tự khai Mô hình Người học</h3>
-          <div><label class="block font-semibold mb-1">Mục tiêu chính</label>
-            <select id="profGoal" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
-              <option value="mastery">Làm chủ tư duy thuật toán &amp; O(n)</option>
-              <option value="teaching">Nâng cao năng lực sư phạm dạy Tin học</option>
-              <option value="exam">Hoàn thành xuất sắc học phần</option>
-              <option value="ai_skill">Ứng dụng AI có trách nhiệm</option>
-            </select>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block font-semibold mb-1">Nhịp độ học</label>
-              <select id="profPace" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
-                <option value="slow">Chậm mà chắc</option><option value="normal">Vừa phải</option><option value="fast">Nhanh, thử thách</option>
-              </select>
+          <div class="card p-5 flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-2.5">
+              <span id="taskCategory" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F1F3F7] text-[#1F2537]">Thuật toán</span>
+              <span id="taskDifficulty" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFF4E0] text-[#9A5A06]">Medium</span>
             </div>
-            <div><label class="block font-semibold mb-1">Khi gặp lỗi khó</label>
-              <select id="profStuck" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
-                <option value="trace">Tự truy vết biến</option><option value="edge">Thử lại với test nhỏ</option><option value="ai">Hỏi gợi ý Socratic</option><option value="ask">Hỏi giảng viên/bạn</option>
-              </select>
+            <h2 id="taskTitle" class="text-lg font-bold text-[#171B26] mb-3">Tìm kiếm trong mảng xoay vòng</h2>
+
+            <div class="text-[#353B48] text-sm space-y-3 leading-relaxed border-t border-[#EFF1F4] pt-3">
+              <div id="taskDesc" class="whitespace-pre-line">Đang tải...</div>
+              <div class="bg-[#F5F6F8] rounded-xl p-3.5 border border-[#E4E7EC] text-xs space-y-2">
+                <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-to-bracket text-[#1F2537] mr-1"></i> Đầu vào:</p><p id="taskInputFmt" class="font-mono text-[#171B26]"></p></div>
+                <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-arrow-right-from-bracket text-[#1E7B52] mr-1"></i> Đầu ra:</p><p id="taskOutputFmt" class="font-mono text-[#171B26]"></p></div>
+                <div><p class="font-semibold text-[#5D6575] mb-0.5"><i class="fa-solid fa-shield-halved text-[#B4703E] mr-1"></i> Ràng buộc:</p><p id="taskConstraints" class="font-mono text-[#171B26]"></p></div>
+              </div>
+            </div>
+
+            <div class="mt-4 border-t border-[#EFF1F4] pt-3">
+              <h3 class="text-xs font-bold text-[#9A5A06] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-lightbulb"></i> Gợi ý Kiểm thử Biên (Edge Cases)
+              </h3>
+              <ul id="edgeHintsList" class="space-y-1.5 text-xs text-[#353B48] list-disc list-inside"></ul>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block font-semibold mb-1">Phút luyện tập / ngày</label><input id="profMinutes" type="number" min="10" max="240" value="45" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
-            <div><label class="block font-semibold mb-1">Mức độ hứng thú (1–5)</label><input id="profMotivation" type="number" min="1" max="5" value="4" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
-          </div>
-          <div><label class="block font-semibold mb-1">Ghi chú thêm</label><input id="profNote" type="text" maxlength="300" placeholder="Ví dụ: Em hay nhầm điều kiện biên vòng lặp..." class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
-          <div class="flex items-center justify-between pt-2">
-            <span id="profSaveMsg" class="text-xs font-semibold text-[#1E7B52]"></span>
-            <button type="button" onclick="saveStudentProfile()" class="btn-primary px-4 py-2 text-xs">Lưu hồ sơ</button>
-          </div>
         </div>
-      </div>
-
-    </div>
 
     <!-- RIGHT COLUMN: Code Editor, Edge Builder & Results (7 cols) -->
     <div class="col-span-12 lg:col-span-7 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto pl-0.5">
@@ -372,7 +298,83 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div id="edgeResultsBox" class="space-y-1.5"></div>
       </div>
     </div>
-  </main>
+      </main>
+
+      <!-- VIEW 3: SKILLS & BEHAVIOR -->
+      <section id="studentSkillsView" class="hidden p-5 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[#171B26]">Hồ sơ Hành vi Lập trình (30 ngày)</h3>
+              <span id="bhAvgBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F1F3F7] text-[#1F2537]">—</span>
+            </div>
+            <div id="studentBehaviorList" class="space-y-2.5 text-xs"></div>
+          </div>
+          <div class="card p-5 space-y-3">
+            <h3 class="text-sm font-bold text-[#171B26]">Bản đồ Kỹ năng &amp; Ôn tập Leitner</h3>
+            <div id="studentSkillsList" class="space-y-2 text-xs"></div>
+            <div id="studentNextRec" class="hidden p-3 rounded-xl bg-[#FBF4EE] border border-[#EBD5C3] text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: 3-WAVE SURVEY -->
+      <section id="studentSurveyView" class="hidden p-5 max-w-4xl">
+        <div class="card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#171B26]">Phiếu Tự đánh giá Thực nghiệm</h3>
+            <select id="surveyWaveSelect" onchange="loadStudentSurvey(this.value)" class="bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-2.5 py-1 text-xs font-semibold">
+              <option value="T0">T0 · Đầu thực nghiệm</option>
+              <option value="T1">T1 · Giữa thực nghiệm</option>
+              <option value="T2">T2 · Cuối thực nghiệm</option>
+            </select>
+          </div>
+          <p id="surveyWaveDesc" class="text-xs text-[#5D6575]"></p>
+          <div id="surveyItemsBox" class="space-y-3 text-xs"></div>
+          <div class="flex items-center justify-between pt-2 border-t border-[#EFF1F4]">
+            <span id="surveyStatusMsg" class="text-xs font-semibold text-[#1E7B52]"></span>
+            <button type="button" onclick="submitStudentSurvey()" class="btn-primary px-4 py-2 text-xs">Nộp phiếu khảo sát</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: 6D PROFILE -->
+      <section id="studentProfileView" class="hidden p-5 max-w-3xl">
+        <div class="card p-5 space-y-3 text-xs">
+          <h3 class="text-sm font-bold text-[#171B26]">Thông tin Tự khai Mô hình Người học (6D)</h3>
+          <div><label class="block font-semibold mb-1">Mục tiêu chính</label>
+            <select id="profGoal" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
+              <option value="mastery">Làm chủ tư duy thuật toán &amp; O(n)</option>
+              <option value="teaching">Nâng cao năng lực sư phạm dạy Tin học</option>
+              <option value="exam">Hoàn thành xuất sắc học phần</option>
+              <option value="ai_skill">Ứng dụng AI có trách nhiệm</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-semibold mb-1">Nhịp độ học</label>
+              <select id="profPace" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
+                <option value="slow">Chậm mà chắc</option><option value="normal">Vừa phải</option><option value="fast">Nhanh, thử thách</option>
+              </select>
+            </div>
+            <div><label class="block font-semibold mb-1">Khi gặp lỗi khó</label>
+              <select id="profStuck" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2">
+                <option value="trace">Tự truy vết biến</option><option value="edge">Thử lại với test nhỏ</option><option value="ai">Hỏi gợi ý Socratic</option><option value="ask">Hỏi giảng viên/bạn</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-semibold mb-1">Phút luyện tập / ngày</label><input id="profMinutes" type="number" min="10" max="240" value="45" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
+            <div><label class="block font-semibold mb-1">Mức độ hứng thú (1–5)</label><input id="profMotivation" type="number" min="1" max="5" value="4" class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
+          </div>
+          <div><label class="block font-semibold mb-1">Ghi chú thêm</label><input id="profNote" type="text" maxlength="300" placeholder="Ví dụ: Em hay nhầm điều kiện biên vòng lặp..." class="w-full bg-[#F5F6F8] border border-[#E4E7EC] rounded-lg px-3 py-2"></div>
+          <div class="flex items-center justify-between pt-2">
+            <span id="profSaveMsg" class="text-xs font-semibold text-[#1E7B52]"></span>
+            <button type="button" onclick="saveStudentProfile()" class="btn-primary px-4 py-2 text-xs">Lưu hồ sơ</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <!-- MODAL: EDGE RULE -->
   <div id="edgeRuleModal" class="fixed inset-0 bg-[#171B26]/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 hidden">
@@ -531,13 +533,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     let taskOpenedAt = Date.now(), currentChallenge = null, pendingEdit = null;
     let lastSubmissionId = null, selectedMood = null, selectedDiff = null, currentSurveyAnswers = {};
 
-    function switchHomeView(view) {
-      const isIde = view === 'ide';
-      document.getElementById('studentHomeView').classList.toggle('hidden', isIde);
-      document.getElementById('ideWorkspaceView').classList.toggle('hidden', !isIde);
-      document.querySelectorAll('[data-home]').forEach(b => b.classList.toggle('active', b.dataset.home === view));
-      if (isIde && editor) setTimeout(() => editor.refresh(), 50);
+    function switchStudentMenu(view) {
+      const map = {home: 'studentHomeView', ide: 'ideWorkspaceView', skills: 'studentSkillsView', survey: 'studentSurveyView', profile: 'studentProfileView'};
+      Object.entries(map).forEach(([k, id]) => document.getElementById(id).classList.toggle('hidden', k !== view));
+      document.querySelectorAll('[data-menu]').forEach(b => b.classList.toggle('active', b.dataset.menu === view));
+      if (view === 'ide' && editor) setTimeout(() => editor.refresh(), 50);
+      if (view === 'skills') loadSkillsAndBehavior();
+      if (view === 'survey') loadStudentSurvey(document.getElementById('surveyWaveSelect').value);
+      if (view === 'profile') loadStudentProfile();
     }
+    function switchHomeView(view) { switchStudentMenu(view); }
 
     async function loadHomeDashboard(tasks) {
       document.getElementById('homeWelcomeName').textContent = (me && (me.full_name || me.username)) || 'bạn';
@@ -556,7 +561,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         div.querySelector('.open-task-btn').onclick = () => {
           document.getElementById('taskSelect').value = t.id;
           loadTask(t.id);
-          switchHomeView('ide');
+          switchStudentMenu('ide');
         };
         grid.appendChild(div);
       });
@@ -574,7 +579,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           rec.innerHTML = `<div class="p-3 rounded-xl bg-[#FBF4EE] border border-[#EBD5C3]">
             <div class="font-bold text-[#93562C] mb-1">${esc(sk.recommended_task.title)}</div>
             <div class="text-[11px] text-[#5D6575] mb-2">${esc(sk.recommended_task.category || '')} • ${esc(sk.recommended_task.difficulty || '')}</div>
-            <button onclick="document.getElementById('taskSelect').value='${esc(sk.recommended_task.id)}'; loadTask('${esc(sk.recommended_task.id)}'); switchHomeView('ide');" class="btn-primary px-3 py-1.5 text-xs">Làm bài này</button>
+            <button onclick="document.getElementById('taskSelect').value='${esc(sk.recommended_task.id)}'; loadTask('${esc(sk.recommended_task.id)}'); switchStudentMenu('ide');" class="btn-primary px-3 py-1.5 text-xs">Làm bài này</button>
           </div>`;
         } else {
           rec.textContent = 'Hoàn thành bài đầu tiên để hệ thống gợi ý lộ trình phù hợp.';
@@ -590,14 +595,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     function switchIdeTab(name) {
-      ['problem', 'skills', 'survey', 'profile'].forEach(t => {
-        document.getElementById('ideTab-' + t).classList.toggle('hidden', t !== name);
-        document.getElementById('ideTab-' + t).classList.toggle('flex', t === name);
-      });
-      document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      if (name === 'skills') loadSkillsAndBehavior();
-      if (name === 'survey') loadStudentSurvey(document.getElementById('surveyWaveSelect').value);
-      if (name === 'profile') loadStudentProfile();
+      if (name === 'skills' || name === 'survey' || name === 'profile') switchStudentMenu(name);
     }
 
     async function loadSkillsAndBehavior() {
